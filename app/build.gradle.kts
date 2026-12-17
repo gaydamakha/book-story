@@ -18,7 +18,7 @@ android {
 
     // Default configuration
     defaultConfig {
-        applicationId = "ua.acclorite.book_story"
+        applicationId = "io.github.gaydamakha.readerdict"
         minSdk = 26
         targetSdk = 36
         versionCode = 14
