@@ -10,6 +10,7 @@ import androidx.compose.runtime.Immutable
 import ua.acclorite.book_story.core.BottomSheet
 import ua.acclorite.book_story.core.Drawer
 import ua.acclorite.book_story.core.ui.UIText
+import ua.acclorite.book_story.data.dictionary.LookupRequest
 import ua.acclorite.book_story.domain.model.book.Book
 import ua.acclorite.book_story.domain.model.book.Chapter
 import ua.acclorite.book_story.domain.model.book.Node
@@ -61,5 +62,8 @@ data class ReaderState(
     val lockMenu: Boolean = false,
 
     val bottomSheet: BottomSheet? = null,
-    val drawer: Drawer? = null
+    val drawer: Drawer? = null,
+
+    /** Word or expression currently shown in the lookup sheet. */
+    val lookup: LookupRequest? = null
 )

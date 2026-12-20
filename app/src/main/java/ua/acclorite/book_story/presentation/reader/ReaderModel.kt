@@ -6,6 +6,9 @@
 
 package ua.acclorite.book_story.presentation.reader
 
+import ua.acclorite.book_story.domain.model.book.NodeContent
+import ua.acclorite.book_story.data.dictionary.LookupRequest
+import ua.acclorite.book_story.data.dictionary.ContextSentence
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -425,11 +428,30 @@ class ReaderModel @Inject constructor(
                 }
 
                 is ReaderEvent.OnOpenDictionary -> {
-                    _effects.emit(
-                        ReaderEffect.OnOpenDictionary(
-                            textToDefine = event.textToDefine
+                    // Look up in the built-in dictionary, with the sentence the word came from.
+                    val current = _state.value
+                    val sentence = withContext(Dispatchers.Default) {
+                        val texts = current.nodes.mapNotNull { node ->
+                            (node.content as? NodeContent.TextBlock)?.let { node.id to it.text }
+                        }
+                        val start = texts.indexOfFirst { it.first == current.book.progress.currentNodeId }
+                            .coerceAtLeast(0)
+                        // Paragraphs from the current page onwards first, then the rest.
+                        val ordered = texts.drop(start).asSequence().map { it.second } +
+                            texts.take(start).asReversed().asSequence().map { it.second }
+                        ContextSentence.find(ordered, event.textToDefine)
+                    }
+                    _state.update {
+                        it.copy(
+                            lookup = LookupRequest(
+                                text = event.textToDefine,
+                                sentence = sentence,
+                                bookTitle = current.book.title
+                            ),
+                            bottomSheet = ReaderScreen.LOOKUP_BOTTOM_SHEET,
+                            drawer = null
                         )
-                    )
+                    }
                 }
 
                 is ReaderEvent.OnShowSettingsBottomSheet -> {

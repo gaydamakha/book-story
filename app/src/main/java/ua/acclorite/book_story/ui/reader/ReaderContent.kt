@@ -28,6 +28,7 @@ import ua.acclorite.book_story.presentation.reader.model.Checkpoint
 import ua.acclorite.book_story.presentation.reader.model.ReaderLayout
 import ua.acclorite.book_story.presentation.reader.model.ReaderPagedDirection
 import ua.acclorite.book_story.presentation.settings.SettingsEvent
+import ua.acclorite.book_story.data.dictionary.LookupRequest
 import ua.acclorite.book_story.ui.theme.model.HorizontalAlignment
 
 @Composable
@@ -41,6 +42,7 @@ fun ReaderContent(
     paginating: Boolean,
     scrollTarget: ScrollTarget?,
     bottomSheet: BottomSheet?,
+    lookup: LookupRequest?,
     drawer: Drawer?,
     currentChapter: Chapter?,
     currentChapterString: String?,
@@ -117,6 +119,7 @@ fun ReaderContent(
 ) {
     ReaderBottomSheet(
         bottomSheet = bottomSheet,
+        lookup = lookup,
         menuVisibility = menuVisibility,
         dismissBottomSheet = dismissBottomSheet
     )

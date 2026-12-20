@@ -55,8 +55,14 @@ private class TextActionModeCallback(
         requireNotNull(menu)
         requireNotNull(mode)
 
+        // Reader Dict: the built-in lookup is the main action, so it comes first.
+        onDictionaryRequested?.let {
+            menu.add(0, MENU_ITEM_DICTIONARY, 0, context.getString(R.string.look_up))
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
+
         onCopyRequested?.let {
-            menu.add(0, MENU_ITEM_COPY, 0, context.getString(R.string.copy))
+            menu.add(0, MENU_ITEM_COPY, 1, context.getString(R.string.copy))
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         }
 
@@ -75,10 +81,6 @@ private class TextActionModeCallback(
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         }
 
-        onDictionaryRequested?.let {
-            menu.add(0, MENU_ITEM_DICTIONARY, 4, context.getString(R.string.dictionary))
-                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        }
 
         return true
     }

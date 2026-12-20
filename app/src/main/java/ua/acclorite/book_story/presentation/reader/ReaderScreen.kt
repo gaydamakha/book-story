@@ -66,6 +66,7 @@ data class ReaderScreen(val bookId: Int) : Screen, Parcelable {
     companion object {
         const val CHAPTERS_DRAWER = "chapters_drawer"
         const val SETTINGS_BOTTOM_SHEET = "settings_bottom_sheet"
+        const val LOOKUP_BOTTOM_SHEET = "lookup_bottom_sheet"
     }
 
     @OptIn(ExperimentalLayoutApi::class)
@@ -482,6 +483,7 @@ data class ReaderScreen(val bookId: Int) : Screen, Parcelable {
             paginating = state.value.paginating,
             scrollTarget = state.value.scrollTarget,
             bottomSheet = state.value.bottomSheet,
+            lookup = state.value.lookup,
             drawer = state.value.drawer,
             currentChapter = currentChapter.value,
             currentChapterString = currentChapterString,

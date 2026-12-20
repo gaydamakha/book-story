@@ -525,4 +525,12 @@
     <string name="remove_content_desc">Remove</string>
     <string name="note_content_desc">Note</string>
 
+    <string name="look_up">Look up</string>
+    <string name="lookup_search_hint">Word or expression</string>
+    <string name="lookup_search">Search</string>
+    <string name="lookup_not_found">No dictionary entry for “%1$s”. Try the base form or a shorter expression.</string>
+    <string name="lookup_download_desc">The offline English dictionary (Wiktionary) isn\'t on this phone yet. Download it once (%1$d MB); after that, lookups work without internet.</string>
+    <string name="lookup_download">Download dictionary (%1$d MB)</string>
+    <string name="lookup_downloading">Downloading… %1$d%%</string>
+    <string name="lookup_download_failed">Download failed: %1$s</string>
 </resources>

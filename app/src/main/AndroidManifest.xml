@@ -22,6 +22,9 @@
         tools:node="remove"
         tools:ignore="ScopedStorage" />
 
+    <!-- Reader Dict: one-time dictionary download and the optional AI explanation -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".Application"
         android:allowBackup="false"
