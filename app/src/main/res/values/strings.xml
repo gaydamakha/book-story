@@ -263,6 +263,8 @@
     <string name="progress_bar_font_size_option">Font size</string>
     <string name="progress_count_option">Progress count</string>
     <string name="paged_direction_option">Paging direction</string>
+    <string name="page_turns_only_option">Page turns only</string>
+    <string name="page_turns_only_option_desc">Pages flip instantly, without sliding. Tap the left or right edge, swipe, or press a volume key to turn a page. Tap the middle for the menu</string>
 
     <!-- Library -->
     <string name="read_button_option">Show «Read» button</string>

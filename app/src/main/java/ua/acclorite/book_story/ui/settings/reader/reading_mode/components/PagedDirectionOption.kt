@@ -20,7 +20,7 @@ import ua.acclorite.book_story.ui.theme.ExpandingTransition
 fun PagedDirectionOption() {
     val settings = LocalSettings.current
 
-    ExpandingTransition(visible = settings.readerLayout.value == ReaderLayout.PAGED) {
+    ExpandingTransition(visible = settings.pageTurnsOnly.value || settings.readerLayout.value == ReaderLayout.PAGED) {
         ChipsWithTitle(
             title = stringResource(R.string.paged_direction_option),
             chips = ReaderPagedDirection.entries.map { direction ->

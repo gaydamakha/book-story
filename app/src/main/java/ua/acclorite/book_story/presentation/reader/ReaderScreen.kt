@@ -50,6 +50,7 @@ import ua.acclorite.book_story.core.helpers.calculateProgress
 import ua.acclorite.book_story.domain.model.book.cleanTitle
 import ua.acclorite.book_story.presentation.navigator.Screen
 import ua.acclorite.book_story.presentation.reader.model.ReaderColorEffects
+import ua.acclorite.book_story.presentation.reader.model.ReaderLayout
 import ua.acclorite.book_story.presentation.reader.model.ReaderProgressCount
 import ua.acclorite.book_story.presentation.reader.model.ReaderTextAlignment
 import ua.acclorite.book_story.presentation.settings.SettingsModel
@@ -472,7 +473,7 @@ data class ReaderScreen(val bookId: Int) : Screen, Parcelable {
         )
 
         ReaderContent(
-            layout = settings.readerLayout.value,
+            layout = if (settings.pageTurnsOnly.value) ReaderLayout.PAGED else settings.readerLayout.value,
             pagedDirection = settings.pagedDirection.value,
             layoutState = state.value.layoutState,
             nodes = state.value.nodes,

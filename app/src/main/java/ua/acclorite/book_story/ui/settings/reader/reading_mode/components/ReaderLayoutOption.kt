@@ -13,11 +13,14 @@ import ua.acclorite.book_story.presentation.reader.model.ReaderLayout
 import ua.acclorite.book_story.ui.common.components.settings.SegmentedButtonWithTitle
 import ua.acclorite.book_story.ui.common.helpers.LocalSettings
 import ua.acclorite.book_story.ui.common.model.ListItem
+import ua.acclorite.book_story.ui.theme.ExpandingTransition
 
 @Composable
 fun ReaderLayoutOption() {
     val settings = LocalSettings.current
 
+    // With "Page turns only" on, the reader is always paged, so the layout choice is hidden.
+    ExpandingTransition(visible = !settings.pageTurnsOnly.value) {
     SegmentedButtonWithTitle(
         title = stringResource(id = R.string.layout_option),
         buttons = ReaderLayout.entries.map { item ->
@@ -31,4 +34,5 @@ fun ReaderLayoutOption() {
             settings.readerLayout.update(item)
         }
     )
+    }
 }

@@ -125,6 +125,9 @@ class SettingsManager @Inject constructor(
         key = stringPreferencesKey("paged_direction"), default = ReaderPagedDirection.LEFT_TO_RIGHT,
         serialize = { it.name }, deserialize = { ReaderPagedDirection.valueOf(it) }
     )
+    val pageTurnsOnly = setting<Boolean, Boolean>(
+        key = booleanPreferencesKey("page_turns_only"), default = true
+    )
     val fontFamily = setting<FontWithName, String>(
         key = stringPreferencesKey("font"), default = ReaderData.fonts[0],
         serialize = { it.id }, deserialize = { id ->

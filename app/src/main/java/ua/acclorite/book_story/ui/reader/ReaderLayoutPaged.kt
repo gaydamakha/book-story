@@ -10,6 +10,8 @@ import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
@@ -45,6 +50,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -60,6 +66,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.domain.model.book.Book
@@ -72,10 +79,12 @@ import ua.acclorite.book_story.presentation.reader.model.ReaderPagedDirection
 import ua.acclorite.book_story.ui.common.components.common.SelectionContainer
 import ua.acclorite.book_story.ui.common.components.common.StyledText
 import ua.acclorite.book_story.ui.common.helpers.LocalActivity
+import ua.acclorite.book_story.ui.common.helpers.LocalSettings
 import ua.acclorite.book_story.ui.common.helpers.noRippleClickable
 import ua.acclorite.book_story.ui.common.helpers.showToast
 import ua.acclorite.book_story.ui.reader.model.ReaderNode
 import ua.acclorite.book_story.ui.reader.model.tableColumns
+import ua.acclorite.book_story.ui.reader.paged.PageTurnKeys
 import ua.acclorite.book_story.ui.reader.paged.ReaderPage
 import ua.acclorite.book_story.ui.reader.paged.ReaderPageConfig
 import ua.acclorite.book_story.ui.reader.paged.ReaderPagePosition
@@ -139,6 +148,8 @@ fun ReaderLayoutPaged(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val fontFamilyResolver = LocalFontFamilyResolver.current
+    val pageTurnsOnly = LocalSettings.current.pageTurnsOnly.value
+    val scope = rememberCoroutineScope()
     var pageNodes by remember(book.uuid) { mutableStateOf(emptyList<Node>()) }
     var windowInput by remember(book.uuid) {
         mutableStateOf<Pair<List<Node>, Boolean>?>(null)
@@ -225,6 +236,34 @@ fun ReaderLayoutPaged(
                 val trailingPages = if (reachedLast) 0 else 1
                 val pagerState = rememberPagerState {
                     if (pages.isEmpty()) 0 else pages.size + leadingPages + trailingPages
+                }
+
+                // "Page turns only": pages change instantly (no sliding) via edge taps,
+                // swipes and volume keys. The pager itself never follows the finger.
+                val canTurn = pages.isNotEmpty() && windowReady && !reflowing && scrollTarget == null
+                val turnPage by rememberUpdatedState { delta: Int ->
+                    if (canTurn && pagerState.pageCount > 0) {
+                        val target = (pagerState.currentPage + delta).coerceIn(0, pagerState.pageCount - 1)
+                        if (target != pagerState.currentPage) {
+                            scope.launch { pagerState.scrollToPage(target) }
+                        }
+                    }
+                }
+                val visuallyReversed = if (direction.vertical) direction.reversed
+                else direction.reversed xor (layoutDirection == LayoutDirection.Rtl)
+                val currentShowMenu by rememberUpdatedState(showMenu)
+                val onTapAt: (Float) -> Unit = { fraction ->
+                    when {
+                        currentShowMenu -> menuVisibility(ReaderEvent.OnMenuVisibility(false, true))
+                        fraction < 1f / 3f -> turnPage(if (visuallyReversed) 1 else -1)
+                        fraction > 2f / 3f -> turnPage(if (visuallyReversed) -1 else 1)
+                        else -> menuVisibility(ReaderEvent.OnMenuVisibility(true, true))
+                    }
+                }
+
+                DisposableEffect(pageTurnsOnly) {
+                    if (pageTurnsOnly) PageTurnKeys.handler = { delta -> turnPage(delta) }
+                    onDispose { PageTurnKeys.handler = null }
                 }
 
                 val contentAlpha by animateFloatAsState(
@@ -384,15 +423,42 @@ fun ReaderLayoutPaged(
                                     doubleClickTranslation = doubleClickTranslation,
                                     showMenu = showMenu,
                                     menuVisibility = menuVisibility,
-                                    openTranslator = openTranslator
+                                    openTranslator = openTranslator,
+                                    onTapAt = if (pageTurnsOnly) onTapAt else null
                                 )
                             }
                         }
                     }
+                    val swipeThreshold = with(density) { 48.dp.toPx() }
                     val pagerModifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = contentAlpha }
-                    val scrollEnabled = windowReady && !reflowing && toolbarHidden && scrollTarget == null
+                        .then(
+                            if (pageTurnsOnly && toolbarHidden) Modifier
+                                .pointerInput(direction, layoutDirection) {
+                                    detectTapGestures(onTap = { offset -> onTapAt(offset.x / size.width) })
+                                }
+                                .pointerInput(direction, layoutDirection) {
+                                    var total = 0f
+                                    detectDragGestures(
+                                        onDragStart = { total = 0f },
+                                        onDragEnd = {
+                                            if (kotlin.math.abs(total) >= swipeThreshold) {
+                                                // Swiping towards the start shows the next page.
+                                                val forward = total < 0
+                                                turnPage(if (forward xor visuallyReversed) 1 else -1)
+                                            }
+                                        },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            total += if (direction.vertical) amount.y else amount.x
+                                        }
+                                    )
+                                }
+                            else Modifier
+                        )
+                    val scrollEnabled = !pageTurnsOnly && windowReady && !reflowing &&
+                        toolbarHidden && scrollTarget == null
 
                     if (direction.vertical) {
                         VerticalPager(
@@ -441,9 +507,21 @@ private fun ReaderPagedPage(
     doubleClickTranslation: Boolean,
     showMenu: Boolean,
     menuVisibility: (ReaderEvent.OnMenuVisibility) -> Unit,
-    openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit
+    openTranslator: (ReaderEvent.OnOpenTranslator) -> Unit,
+    onTapAt: ((Float) -> Unit)?
 ) {
     val density = LocalDensity.current
+    // In "Page turns only" mode a single tap goes to the page-turn zones instead of the menu.
+    fun Modifier.tapHandling(onDoubleTap: () -> Unit): Modifier =
+        if (onTapAt != null) pointerInput(Unit) {
+            detectTapGestures(
+                onDoubleTap = { onDoubleTap() },
+                onTap = { offset -> onTapAt(offset.x / size.width) }
+            )
+        } else noRippleClickable(
+            onDoubleClick = onDoubleTap,
+            onClick = { menuVisibility(ReaderEvent.OnMenuVisibility(!showMenu, true)) }
+        )
     Column(
         Modifier
             .fillMaxSize()
@@ -471,10 +549,9 @@ private fun ReaderPagedPage(
                         firstRow = row.firstRow || previousRow == null,
                         lastRow = row.lastRow || nextRow == null || nextRow.firstRow,
                         modifier = Modifier.fillMaxWidth().height(height).then(
-                            if (doubleClickTranslation && toolbarHidden) Modifier.noRippleClickable(
-                                onDoubleClick = { openTranslator(ReaderEvent.OnOpenTranslator(row.text, true)) },
-                                onClick = { menuVisibility(ReaderEvent.OnMenuVisibility(!showMenu, true)) }
-                            ) else Modifier
+                            if (doubleClickTranslation && toolbarHidden) Modifier.tapHandling {
+                                openTranslator(ReaderEvent.OnOpenTranslator(row.text, true))
+                            } else Modifier
                         )
                     )
                 }
@@ -487,13 +564,10 @@ private fun ReaderPagedPage(
                         .readerTextBlockDecoration(item.node.node.content, fontColor, quoteGapAfter)
                         .then(
                             if (doubleClickTranslation && toolbarHidden && item.node is ReaderNode.Paragraph) {
-                                Modifier.noRippleClickable(
-                                    onDoubleClick = {
-                                        val original = item.node.node.content as NodeContent.TextBlock
-                                        openTranslator(ReaderEvent.OnOpenTranslator(original.text, true))
-                                    },
-                                    onClick = { menuVisibility(ReaderEvent.OnMenuVisibility(!showMenu, true)) }
-                                )
+                                Modifier.tapHandling {
+                                    val original = item.node.node.content as NodeContent.TextBlock
+                                    openTranslator(ReaderEvent.OnOpenTranslator(original.text, true))
+                                }
                             } else Modifier
                         ),
                     overflow = TextOverflow.Clip

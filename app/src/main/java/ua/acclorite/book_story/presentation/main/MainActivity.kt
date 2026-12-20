@@ -179,6 +179,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (ua.acclorite.book_story.ui.reader.paged.PageTurnKeys.dispatch(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onDestroy() {
         cacheDir.deleteRecursively()
         super.onDestroy()

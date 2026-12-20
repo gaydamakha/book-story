@@ -64,7 +64,8 @@ fun SettingAvailability(
 
 @Composable
 fun ContinuousLayoutOnlySetting(content: @Composable () -> Unit) {
-    val layout = LocalSettings.current.readerLayout.value
+    val settings = LocalSettings.current
+    val layout = if (settings.pageTurnsOnly.value) ReaderLayout.PAGED else settings.readerLayout.value
     SettingAvailability(
         unavailableReason = if (layout == ReaderLayout.CONTINUOUS) null
         else stringResource(R.string.continuous_layout_only_setting),
