@@ -87,6 +87,11 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "/META-INF/gradle/incremental.annotation.processors"
+            // Duplicate license/manifest files from the Anthropic SDK's Jackson/OkHttp deps
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/INDEX.LIST"
+            excludes += "/META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            excludes += "/META-INF/{LICENSE,LICENSE.txt,LICENSE.md,NOTICE,NOTICE.txt,NOTICE.md}"
         }
     }
 }
@@ -196,6 +201,9 @@ dependencies {
 
     // Json
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+
+    // Claude API for the optional "Explain with AI" (used only when the reader sets a key)
+    implementation("com.anthropic:anthropic-java:3.25.0")
 
     // Protobuf
     implementation("com.google.protobuf:protobuf-javalite:4.33.2")

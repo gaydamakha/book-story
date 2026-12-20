@@ -533,4 +533,11 @@
     <string name="lookup_download">Download dictionary (%1$d MB)</string>
     <string name="lookup_downloading">Downloading… %1$d%%</string>
     <string name="lookup_download_failed">Download failed: %1$s</string>
+    <string name="dictionary_reader_settings">Dictionary</string>
+    <string name="ai_api_key_option">Anthropic API key</string>
+    <string name="ai_api_key_option_desc">Optional. Shows \"Explain with AI\" in the word popup, which asks Claude for the meaning in this sentence and a translation. Needs internet. Leave empty to keep the app fully offline. Get a key at console.anthropic.com.</string>
+    <string name="ai_language_option">Translate to</string>
+    <string name="ai_language_option_desc">Language for AI translations, e.g. Russian.</string>
+    <string name="ai_explain">Explain with AI</string>
+    <string name="ai_explaining">Asking Claude…</string>
 </resources>

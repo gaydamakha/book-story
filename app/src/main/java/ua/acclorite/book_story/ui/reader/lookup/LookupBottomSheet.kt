@@ -23,9 +23,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ua.acclorite.book_story.R
+import ua.acclorite.book_story.data.ai.AiExplanation
 import ua.acclorite.book_story.data.dictionary.DictEntry
 import ua.acclorite.book_story.data.dictionary.DictionaryRepository
 import ua.acclorite.book_story.data.dictionary.LookupRequest
@@ -59,6 +64,7 @@ import ua.acclorite.book_story.presentation.reader.lookup.LookupModel
 import ua.acclorite.book_story.presentation.reader.lookup.LookupState
 import ua.acclorite.book_story.presentation.reader.lookup.SelectedSense
 import ua.acclorite.book_story.ui.common.components.modal_bottom_sheet.ModalBottomSheet
+import ua.acclorite.book_story.ui.common.helpers.LocalSettings
 
 @Composable
 fun LookupBottomSheet(
@@ -67,6 +73,9 @@ fun LookupBottomSheet(
 ) {
     val model = hiltViewModel<LookupModel>()
     val state by model.state.collectAsStateWithLifecycle()
+    val settings = LocalSettings.current
+    val apiKey = settings.aiApiKey.value
+    val aiLanguage = settings.aiTranslationLanguage.value
     LaunchedEffect(request.requestId) { model.start(request) }
 
     ModalBottomSheet(
@@ -81,7 +90,11 @@ fun LookupBottomSheet(
             state = state,
             onSearch = model::search,
             onSelect = model::select,
-            onDownload = model::download
+            onDownload = model::download,
+            // No key, no button: the app stays fully offline unless the reader opts in.
+            onExplainWithAi = if (apiKey.isBlank()) null else {
+                { model.explainWithAi(apiKey, aiLanguage) }
+            }
         )
     }
 }
@@ -91,7 +104,8 @@ private fun LookupContent(
     state: LookupState,
     onSearch: (String) -> Unit,
     onSelect: (SelectedSense) -> Unit,
-    onDownload: () -> Unit
+    onDownload: () -> Unit,
+    onExplainWithAi: (() -> Unit)?
 ) {
     var query by remember(state.request?.requestId) { mutableStateOf(state.query) }
     LaunchedEffect(state.query) { query = state.query }
@@ -116,6 +130,11 @@ private fun LookupContent(
         if (request != null && request.sentence.isNotBlank() && request.sentence != request.text.trim()) {
             Spacer(Modifier.height(10.dp))
             ContextSentenceText(request.sentence, request.text.trim())
+        }
+
+        if (onExplainWithAi != null) {
+            Spacer(Modifier.height(10.dp))
+            AiSection(state, onExplainWithAi)
         }
 
         Spacer(Modifier.height(12.dp))
@@ -160,6 +179,79 @@ private fun ContextSentenceText(sentence: String, selection: String) {
         style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+@Composable
+private fun AiSection(state: LookupState, onExplain: () -> Unit) {
+    val result = state.aiResult
+    when {
+        state.aiLoading -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.height(20.dp).width(20.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(R.string.ai_explaining),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        result != null -> AiResultCard(result)
+
+        else -> Column {
+            FilledTonalButton(onClick = onExplain) {
+                Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.ai_explain))
+            }
+            state.aiError?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiResultCard(result: AiExplanation) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer
+        )
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(result.lemma, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    result.kind, style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    Icons.Default.AutoAwesome, contentDescription = stringResource(R.string.ai_explain),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.height(16.dp).width(16.dp)
+                )
+            }
+            Text(result.meaning, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                result.translation,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+            )
+            if (result.note.isNotBlank()) {
+                Text(
+                    result.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
+        }
+    }
 }
 
 @Composable

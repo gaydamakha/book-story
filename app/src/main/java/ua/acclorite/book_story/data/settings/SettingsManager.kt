@@ -128,6 +128,14 @@ class SettingsManager @Inject constructor(
     val pageTurnsOnly = setting<Boolean, Boolean>(
         key = booleanPreferencesKey("page_turns_only"), default = true
     )
+    /** Anthropic API key for "Explain with AI". Empty = the button is hidden. */
+    val aiApiKey = setting<String, String>(
+        key = stringPreferencesKey("ai_api_key"), default = ""
+    )
+    /** Language for AI translations on cards, e.g. "Russian". */
+    val aiTranslationLanguage = setting<String, String>(
+        key = stringPreferencesKey("ai_translation_language"), default = "Russian"
+    )
     val fontFamily = setting<FontWithName, String>(
         key = stringPreferencesKey("font"), default = ReaderData.fonts[0],
         serialize = { it.id }, deserialize = { id ->
