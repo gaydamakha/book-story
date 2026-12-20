@@ -1,0 +1,38 @@
+name: Build English dictionary
+
+# Rebuilds the offline dictionary when the builder changes (or on demand)
+# and publishes it as a release asset the app downloads once.
+on:
+  push:
+    branches: [master]
+    paths: ["tools/dictionary/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build SQLite from kaikki.org English Wiktionary
+        run: |
+          set -o pipefail
+          curl -fsSL https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl \
+            | python3 tools/dictionary/build_en_dictionary.py en-dictionary.db
+          ls -lh en-dictionary.db
+          python3 -c "import sqlite3; c = sqlite3.connect('en-dictionary.db'); \
+            print(c.execute(\"SELECT word, pos, substr(senses,1,300) FROM entry WHERE key='deathbed'\").fetchall()); \
+            print(c.execute(\"SELECT * FROM form WHERE form_key IN ('deathbeds','went','spoke')\").fetchall())"
+          zip -9 en-dictionary.zip en-dictionary.db
+          ls -lh en-dictionary.zip
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=dictionary-en-v1
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "English dictionary (v1)" \
+              --notes "Offline English dictionary for Reader Dict. Data: English Wiktionary via kaikki.org, CC BY-SA 4.0 / GFDL."
+          gh release upload "$TAG" en-dictionary.zip --clobber
