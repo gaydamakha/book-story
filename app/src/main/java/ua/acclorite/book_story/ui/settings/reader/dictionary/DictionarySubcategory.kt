@@ -16,6 +16,9 @@ import ua.acclorite.book_story.R
 import ua.acclorite.book_story.ui.settings.components.SettingsSubcategory
 import ua.acclorite.book_story.ui.settings.reader.dictionary.components.AiApiKeyOption
 import ua.acclorite.book_story.ui.settings.reader.dictionary.components.AiLanguageOption
+import ua.acclorite.book_story.ui.settings.reader.dictionary.components.AnkiDeckOption
+import ua.acclorite.book_story.ui.settings.reader.dictionary.components.AnkiDeckPerBookOption
+import ua.acclorite.book_story.ui.settings.reader.dictionary.components.AnkiPresetOption
 
 fun LazyListScope.DictionarySubcategory(
     titleColor: @Composable () -> Color = { MaterialTheme.colorScheme.primary },
@@ -29,6 +32,15 @@ fun LazyListScope.DictionarySubcategory(
         showTitle = showTitle,
         showDivider = showDivider
     ) {
+        item {
+            AnkiPresetOption()
+        }
+        item {
+            AnkiDeckPerBookOption()
+        }
+        item {
+            AnkiDeckOption()
+        }
         item {
             AiApiKeyOption()
         }

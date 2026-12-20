@@ -68,7 +68,7 @@ fun AiLanguageOption() {
 }
 
 @Composable
-private fun TextSettingField(
+internal fun TextSettingField(
     setting: Setting<String, String>,
     title: String,
     description: String,

@@ -25,6 +25,7 @@ import ua.acclorite.book_story.core.data.CoreData
 import ua.acclorite.book_story.core.language.Language
 import ua.acclorite.book_story.core.language.LanguageUtils
 import ua.acclorite.book_story.core.log.logI
+import ua.acclorite.book_story.data.anki.CardPreset
 import ua.acclorite.book_story.data.settings.model.HeaderSettings
 import ua.acclorite.book_story.data.settings.model.Setting
 import ua.acclorite.book_story.data.storage.data_store.DataStore
@@ -135,6 +136,20 @@ class SettingsManager @Inject constructor(
     /** Language for AI translations on cards, e.g. "Russian". */
     val aiTranslationLanguage = setting<String, String>(
         key = stringPreferencesKey("ai_translation_language"), default = "Russian"
+    )
+    /** Card layout (and AnkiDroid note type) for "Add to Anki". */
+    val ankiPreset = setting<CardPreset, String>(
+        key = stringPreferencesKey("anki_preset"), default = CardPreset.DEFAULT,
+        serialize = { it.name },
+        deserialize = { name -> CardPreset.entries.find { it.name == name } ?: CardPreset.DEFAULT }
+    )
+    /** One AnkiDroid deck per book (named after the book), under [ankiDeck] if it's set. */
+    val ankiDeckPerBook = setting<Boolean, Boolean>(
+        key = booleanPreferencesKey("anki_deck_per_book"), default = true
+    )
+    /** Parent deck when [ankiDeckPerBook], otherwise the single deck for all cards. */
+    val ankiDeck = setting<String, String>(
+        key = stringPreferencesKey("anki_deck"), default = ""
     )
     val fontFamily = setting<FontWithName, String>(
         key = stringPreferencesKey("font"), default = ReaderData.fonts[0],

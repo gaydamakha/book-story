@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ua.acclorite.book_story.data.ai.AiExplainer
+import ua.acclorite.book_story.data.anki.AnkiRepository
+import ua.acclorite.book_story.data.anki.CardDraft
+import ua.acclorite.book_story.data.anki.CardPreset
 import ua.acclorite.book_story.data.ai.AiExplanation
 import ua.acclorite.book_story.data.dictionary.DictEntry
 import ua.acclorite.book_story.data.dictionary.DictionaryRepository
@@ -23,7 +26,14 @@ import ua.acclorite.book_story.data.dictionary.LookupRequest
 import javax.inject.Inject
 
 @Immutable
-data class SelectedSense(val entryIndex: Int, val senseIndex: Int)
+data class SelectedSense(val entryIndex: Int, val senseIndex: Int) {
+    companion object {
+        /** The AI explanation is selected instead of a dictionary sense. */
+        val AI = SelectedSense(-1, 0)
+    }
+}
+
+enum class AnkiReadiness { NOT_INSTALLED, NO_PERMISSION, READY }
 
 @Immutable
 data class LookupState(
@@ -38,13 +48,21 @@ data class LookupState(
     val selected: SelectedSense? = null,
     val aiLoading: Boolean = false,
     val aiResult: AiExplanation? = null,
-    val aiError: String? = null
+    val aiError: String? = null,
+    /** Card being edited before it goes to AnkiDroid; null when not editing. */
+    val draft: CardDraft? = null,
+    val duplicates: Int = 0,
+    val ankiSending: Boolean = false,
+    val ankiError: String? = null,
+    /** Deck the last card went to, shown as a confirmation. */
+    val ankiAddedTo: String? = null
 )
 
 @HiltViewModel
 class LookupModel @Inject constructor(
     private val dictionary: DictionaryRepository,
-    private val aiExplainer: AiExplainer
+    private val aiExplainer: AiExplainer,
+    private val anki: AnkiRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LookupState())
@@ -112,7 +130,87 @@ class LookupModel @Inject constructor(
                 it.copy(
                     aiLoading = false,
                     aiResult = result.getOrNull(),
+                    // The AI answer is about this very sentence, so it's the best default for the card.
+                    selected = if (result.isSuccess) SelectedSense.AI else it.selected,
                     aiError = result.exceptionOrNull()?.let { e -> e.message ?: e.toString() }
+                )
+            }
+        }
+    }
+
+    fun ankiReadiness(): AnkiReadiness = when {
+        !anki.isAnkiDroidInstalled() -> AnkiReadiness.NOT_INSTALLED
+        !anki.hasPermission() -> AnkiReadiness.NO_PERMISSION
+        else -> AnkiReadiness.READY
+    }
+
+    /** Open the card editor, prefilled from the chosen sense (or the AI answer) and the sentence. */
+    fun startCard(preset: CardPreset, deckPerBook: Boolean, deckSetting: String) {
+        val state = _state.value
+        val request = state.request ?: return
+        val ai = state.aiResult
+        val selected = state.selected
+        val entry = selected?.let { state.entries.getOrNull(it.entryIndex) }
+        val sense = selected?.let { sel -> entry?.senses?.getOrNull(sel.senseIndex) }
+
+        val draft = CardDraft(
+            word = when {
+                selected == SelectedSense.AI && ai != null -> ai.lemma
+                entry != null -> entry.word
+                else -> state.query.trim()
+            },
+            meaning = when {
+                selected == SelectedSense.AI && ai != null -> ai.meaning
+                sense != null -> sense.gloss
+                else -> ""
+            },
+            translation = ai?.translation.orEmpty(),
+            context = request.sentence,
+            selection = request.text.trim(),
+            note = if (selected == SelectedSense.AI) ai?.note.orEmpty() else "",
+            bookTitle = request.bookTitle,
+            deck = AnkiRepository.deckFor(request.bookTitle, deckPerBook, deckSetting)
+        )
+        _state.update { it.copy(draft = draft, ankiError = null, ankiAddedTo = null, duplicates = 0) }
+        checkDuplicates(preset, draft.word)
+    }
+
+    fun editDraft(draft: CardDraft, preset: CardPreset) {
+        val wordChanged = _state.value.draft?.word != draft.word
+        _state.update { it.copy(draft = draft) }
+        if (wordChanged) checkDuplicates(preset, draft.word)
+    }
+
+    fun ankiFailed(message: String) {
+        _state.update { it.copy(ankiError = message) }
+    }
+
+    fun cancelCard() {
+        _state.update { it.copy(draft = null, ankiError = null) }
+    }
+
+    private var duplicatesJob: Job? = null
+
+    fun checkDuplicates(preset: CardPreset, word: String) {
+        duplicatesJob?.cancel()
+        duplicatesJob = viewModelScope.launch {
+            val count = anki.countDuplicates(preset, word.trim())
+            _state.update { it.copy(duplicates = count) }
+        }
+    }
+
+    fun sendCard(preset: CardPreset) {
+        val draft = _state.value.draft ?: return
+        if (_state.value.ankiSending) return
+        viewModelScope.launch {
+            _state.update { it.copy(ankiSending = true, ankiError = null) }
+            val result = runCatching { anki.addNote(preset, draft.copy(word = draft.word.trim())) }
+            result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            _state.update {
+                if (result.isSuccess) it.copy(ankiSending = false, draft = null, ankiAddedTo = draft.deck)
+                else it.copy(
+                    ankiSending = false,
+                    ankiError = result.exceptionOrNull()?.let { e -> e.message ?: e.toString() }
                 )
             }
         }

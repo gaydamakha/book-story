@@ -25,6 +25,15 @@
     <!-- Reader Dict: one-time dictionary download and the optional AI explanation -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+        <!-- Add notes to AnkiDroid through its content provider (granted by the user at runtime) -->
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
+
+    <!-- Android 11+ package visibility: lets the app find AnkiDroid's provider -->
+    <queries>
+        <package android:name="com.ichi2.anki" />
+        <provider android:authorities="com.ichi2.anki.flashcards" />
+    </queries>
+
     <application
         android:name=".Application"
         android:allowBackup="false"
