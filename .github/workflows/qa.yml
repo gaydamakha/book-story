@@ -6,6 +6,9 @@ name: Emulator QA
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   qa:
     runs-on: ubuntu-latest
@@ -66,3 +69,17 @@ jobs:
           name: qa-results
           path: qa-out/
           if-no-files-found: warn
+
+      # Artifacts are stored on a host the dev container can't reach; a branch is.
+      - name: Publish results to the qa-results branch
+        if: always()
+        run: |
+          [ -d qa-out ] || exit 0
+          cd qa-out
+          git init -q -b qa-results
+          git config user.name "qa-bot"
+          git config user.email "qa-bot@users.noreply.github.com"
+          echo "run ${{ github.run_id }} for ${{ github.sha }}" > RUN.txt
+          git add -A
+          git commit -q -m "QA run ${{ github.run_id }} (${{ github.sha }})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" qa-results

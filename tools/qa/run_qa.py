@@ -144,27 +144,32 @@ def onboarding():
     time.sleep(5)
     shot("app-launch")
     granted = False
+    in_download = False
+    picker_steps = 0
     for i in range(25):
         root, _ = dump()
         pkg = root.find("node").get("package") if root is not None and root.find("node") is not None else ""
         if "documentsui" in pkg:
-            # System folder picker: go to Download, then "Use this folder" and "Allow".
-            for label in ("Allow", "ALLOW"):
-                n = find(root, label, exact=True)
-                if n is not None:
-                    tap_node(n); granted = True; log("picker: allow"); break
+            # System folder picker: open Download, then "Use this folder", then "Allow".
+            picker_steps += 1
+            if picker_steps in (1, 4, 8):
+                shot(f"picker-{picker_steps}")
+            allow = find(root, "Allow", exact=True) or find(root, "ALLOW", exact=True)
+            if allow is not None:
+                tap_node(allow); granted = True; log("picker: allow")
+            elif in_download and find(root, "Use this folder") is not None:
+                tap_node(find(root, "Use this folder")); log("picker: use this folder")
             else:
-                n = find(root, "Use this folder")
-                title_is_download = find(root, "Download", exact=True) is not None and find(root, "Use this folder") is not None
-                if n is not None and title_is_download and i > 2:
-                    tap_node(n); log("picker: use this folder")
+                # Folder entries are list items; the drawer/breadcrumb may also say Download.
+                items = [nd for nd in root.iter("node")
+                         if (nd.get("text") or "").strip() in ("Download", "Downloads")
+                         and (nd.get("resource-id") or "").endswith(":id/item_title")]
+                target = items[0] if items else (find(root, "Download", exact=True) or find(root, "Downloads", exact=True))
+                if target is not None:
+                    tap_node(target); in_download = True; log("picker: open Download")
                 else:
-                    d = find(root, "Download", exact=True) or find(root, "Downloads", exact=True)
-                    if d is not None:
-                        tap_node(d); log("picker: open Download")
-                    else:
-                        shot(f"picker-{i}")
-                        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+                    log("picker: no Download folder visible")
+                    adb("shell", "input", "keyevent", "KEYCODE_BACK")
             time.sleep(2)
             continue
         for label in ("Add folder", "Next", "Done", "Start"):
