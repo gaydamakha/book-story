@@ -97,6 +97,15 @@ def find(root, text, exact=False):
     return None
 
 
+def find_in_all_windows(text):
+    adb("shell", "uiautomator", "dump", "--windows", "/sdcard/ui-all.xml")
+    xml_all = adb("exec-out", "cat", "/sdcard/ui-all.xml")
+    try:
+        return find(ET.fromstring(xml_all), text, exact=True)
+    except ET.ParseError:
+        return None
+
+
 def wait_for(texts, timeout=20, exact=False):
     """Wait until any of `texts` is on screen; returns (text, node) or (None, None)."""
     end = time.time() + timeout
@@ -278,13 +287,7 @@ def read_and_look_up():
     time.sleep(2)
     shot("selection")
     # The floating text toolbar is its own window, which a plain dump doesn't include.
-    adb("shell", "uiautomator", "dump", "--windows", "/sdcard/ui-all.xml")
-    xml_all = adb("exec-out", "cat", "/sdcard/ui-all.xml")
-    node = None
-    try:
-        node = find(ET.fromstring(xml_all), "Look up", exact=True)
-    except ET.ParseError:
-        pass
+    node = find_in_all_windows("Look up")
     if node is not None:
         log("tap 'Look up' (from all-windows dump)")
         tap_node(node)
@@ -295,14 +298,17 @@ def read_and_look_up():
         time.sleep(1.5)
     time.sleep(2)
     shot("lookup-sheet")
-    if tap_text("Download", timeout=5):
+    # The button, not the explanation above it (which also says "Download").
+    if tap_text("Download dictionary", timeout=5):
         log("downloading dictionary")
-        wait_for(["Add to Anki"], timeout=10)
-        for _ in range(60):
+        time.sleep(5)
+        shot("dictionary-downloading")
+        for _ in range(90):
             root, _ = dump()
-            if find(root, "Downloading") is None and find(root, "Download") is None:
+            if find(root, "Downloading") is None and find(root, "Download dictionary") is None:
                 break
             time.sleep(5)
+        log("dictionary download finished or timed out")
     time.sleep(2)
     shot("lookup-results")
     return True
@@ -319,9 +325,15 @@ def add_to_anki():
             break
     time.sleep(3)
     shot("anki-added-notice")
-    if tap_text("Edit", timeout=4, exact=True):
-        time.sleep(4)
-        shot("anki-note-opened")
+    # The notice is a popup window, so look in every window.
+    node = find_in_all_windows("Edit")
+    if node is None:
+        log("NOT FOUND: 'Edit' in the notice")
+        return
+    log("tap 'Edit' in the notice")
+    tap_node(node)
+    time.sleep(4)
+    shot("anki-note-opened")
 
 
 def main():
