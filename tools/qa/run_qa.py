@@ -188,7 +188,8 @@ def onboarding():
 
 def add_book_and_open():
     log("== Browse and open the book")
-    tap_text("Browse", exact=True)
+    # Navigation labels may be hidden; the tabs' content descriptions are stable.
+    tap_text("Add books", exact=True) or tap_text("Browse", timeout=3, exact=True)
     time.sleep(3)
     shot("browse")
     t, n = wait_for(["Pride", "book.epub", "book"], timeout=20)
@@ -200,16 +201,12 @@ def add_book_and_open():
     adb("shell", "input", "swipe", str(c[0]), str(c[1]), str(c[0]), str(c[1]), "900")
     time.sleep(2)
     shot("browse-selected")
-    for label in ("Add", "Add books", "Add a book"):
-        if tap_text(label, timeout=4, exact=True):
-            break
+    tap_text("Add files", timeout=6, exact=True)
     time.sleep(2)
     shot("add-dialog")
-    for label in ("Add", "OK", "Done"):
-        if tap_text(label, timeout=4, exact=True):
-            break
-    time.sleep(3)
-    tap_text("Library", exact=True)
+    tap_text("OK", timeout=6, exact=True)
+    time.sleep(4)
+    tap_text("Your library", exact=True) or tap_text("Library", timeout=3, exact=True)
     time.sleep(2)
     shot("library")
     t, n = wait_for(["Pride", "book"], timeout=15)
