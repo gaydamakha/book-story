@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""
+Drives Reader Dict on an emulator through the main reading-to-Anki flow and saves
+a screenshot plus UI hierarchy for every step, so changes can be checked without a phone.
+
+Usage: run_qa.py <out_dir>   (adb must point at a booted emulator with both apps installed)
+Steps are best-effort: a missing button is logged and the run continues, so one run
+shows as much of the flow as possible.
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PKG = os.environ.get("APP_PKG", "io.github.gaydamakha.readerdict.debug")
+ANKI = "com.ichi2.anki"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "qa-out"
+os.makedirs(OUT, exist_ok=True)
+step_no = 0
+log_lines = []
+
+
+def log(msg):
+    line = f"[{time.strftime('%H:%M:%S')}] {msg}"
+    print(line, flush=True)
+    log_lines.append(line)
+
+
+def adb(*args, check=False, capture=True):
+    r = subprocess.run(["adb", *args], capture_output=capture, text=True)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"adb {' '.join(args)} failed: {r.stderr}")
+    return r.stdout if capture else ""
+
+
+def dump():
+    for _ in range(3):
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        xml = adb("exec-out", "cat", "/sdcard/ui.xml")
+        if xml.strip().startswith("<?xml"):
+            try:
+                return ET.fromstring(xml), xml
+            except ET.ParseError:
+                pass
+        time.sleep(1)
+    return None, ""
+
+
+def shot(name):
+    global step_no
+    step_no += 1
+    base = os.path.join(OUT, f"{step_no:02d}-{name}")
+    with open(base + ".png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    _, xml = dump()
+    with open(base + ".xml", "w") as f:
+        f.write(xml)
+    log(f"screenshot {base}.png")
+
+
+def center(node):
+    m = re.findall(r"\d+", node.get("bounds", ""))
+    if len(m) != 4:
+        return None
+    x1, y1, x2, y2 = map(int, m)
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def bounds(node):
+    return tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+
+
+def find(root, text, exact=False):
+    if root is None:
+        return None
+    t = text.lower()
+    for node in root.iter("node"):
+        for attr in ("text", "content-desc"):
+            v = (node.get(attr) or "").strip()
+            if not v:
+                continue
+            if (v.lower() == t) if exact else (t in v.lower()):
+                return node
+    return None
+
+
+def wait_for(texts, timeout=20, exact=False):
+    """Wait until any of `texts` is on screen; returns (text, node) or (None, None)."""
+    end = time.time() + timeout
+    while time.time() < end:
+        root, _ = dump()
+        for t in texts:
+            n = find(root, t, exact)
+            if n is not None:
+                return t, n
+        time.sleep(1)
+    return None, None
+
+
+def tap_node(node):
+    c = center(node)
+    if c:
+        adb("shell", "input", "tap", str(c[0]), str(c[1]))
+        time.sleep(1.5)
+
+
+def tap_text(text, timeout=15, exact=False):
+    t, n = wait_for([text], timeout, exact)
+    if n is None:
+        log(f"NOT FOUND: {text!r}")
+        return False
+    log(f"tap {text!r}")
+    tap_node(n)
+    return True
+
+
+def set_up_ankidroid():
+    log("== AnkiDroid first launch")
+    adb("shell", "monkey", "-p", ANKI, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(6)
+    shot("ankidroid-first-launch")
+    for _ in range(8):
+        root, _ = dump()
+        clicked = False
+        for label in ("Get started", "GET STARTED", "Allow", "ALLOW", "Continue", "OK", "Skip", "Dismiss"):
+            n = find(root, label, exact=True)
+            if n is not None:
+                log(f"ankidroid: tap {label!r}")
+                tap_node(n)
+                clicked = True
+                break
+        if not clicked:
+            break
+        time.sleep(2)
+    shot("ankidroid-ready")
+    adb("shell", "am", "force-stop", ANKI)
+
+
+def onboarding():
+    log("== Reader Dict onboarding")
+    adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(5)
+    shot("app-launch")
+    granted = False
+    for i in range(25):
+        root, _ = dump()
+        pkg = root.find("node").get("package") if root is not None and root.find("node") is not None else ""
+        if "documentsui" in pkg:
+            # System folder picker: go to Download, then "Use this folder" and "Allow".
+            for label in ("Allow", "ALLOW"):
+                n = find(root, label, exact=True)
+                if n is not None:
+                    tap_node(n); granted = True; log("picker: allow"); break
+            else:
+                n = find(root, "Use this folder")
+                title_is_download = find(root, "Download", exact=True) is not None and find(root, "Use this folder") is not None
+                if n is not None and title_is_download and i > 2:
+                    tap_node(n); log("picker: use this folder")
+                else:
+                    d = find(root, "Download", exact=True) or find(root, "Downloads", exact=True)
+                    if d is not None:
+                        tap_node(d); log("picker: open Download")
+                    else:
+                        shot(f"picker-{i}")
+                        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+            time.sleep(2)
+            continue
+        for label in ("Add folder", "Next", "Done", "Start"):
+            if label == "Add folder" and granted:
+                continue
+            n = find(root, label, exact=True)
+            if n is not None:
+                log(f"onboarding: tap {label!r}")
+                tap_node(n)
+                break
+        else:
+            break
+        time.sleep(1.5)
+    shot("after-onboarding")
+
+
+def add_book_and_open():
+    log("== Browse and open the book")
+    tap_text("Browse", exact=True)
+    time.sleep(3)
+    shot("browse")
+    t, n = wait_for(["Pride", "book.epub", "book"], timeout=20)
+    if n is None:
+        log("book not listed in Browse")
+        return False
+    # Select the file, then look for an add action.
+    c = center(n)
+    adb("shell", "input", "swipe", str(c[0]), str(c[1]), str(c[0]), str(c[1]), "900")
+    time.sleep(2)
+    shot("browse-selected")
+    for label in ("Add", "Add books", "Add a book"):
+        if tap_text(label, timeout=4, exact=True):
+            break
+    time.sleep(2)
+    shot("add-dialog")
+    for label in ("Add", "OK", "Done"):
+        if tap_text(label, timeout=4, exact=True):
+            break
+    time.sleep(3)
+    tap_text("Library", exact=True)
+    time.sleep(2)
+    shot("library")
+    t, n = wait_for(["Pride", "book"], timeout=15)
+    if n is None:
+        log("book not in Library")
+        return False
+    tap_node(n)
+    time.sleep(3)
+    shot("book-info-or-reader")
+    tap_text("Start", timeout=5, exact=True) or tap_text("Read", timeout=3)
+    time.sleep(6)
+    shot("reader")
+    return True
+
+
+def read_and_look_up():
+    log("== Select a word and look it up")
+    # Turn a few pages so we're past the title page and into running text.
+    for _ in range(6):
+        adb("shell", "input", "keyevent", "KEYCODE_VOLUME_DOWN")
+        time.sleep(1)
+    shot("reader-page")
+    root, _ = dump()
+    # Longest text node on screen = a paragraph.
+    paras = [nd for nd in root.iter("node") if len(nd.get("text") or "") > 120] if root is not None else []
+    if not paras:
+        log("no paragraph found on screen")
+        return False
+    para = max(paras, key=lambda nd: len(nd.get("text")))
+    x1, y1, x2, y2 = bounds(para)
+    # A point in the middle of the second line, which is justified in most layouts.
+    x, y = x1 + (x2 - x1) * 6 // 10, y1 + 90
+    log(f"long-press at {x},{y} in paragraph {para.get('bounds')}")
+    adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "1200")
+    time.sleep(2)
+    shot("selection")
+    if not tap_text("Look up", timeout=6, exact=True):
+        # The toolbar may hide it in the overflow menu.
+        root, _ = dump()
+        more = find(root, "More options")
+        if more is not None:
+            tap_node(more)
+            shot("selection-overflow")
+            tap_text("Look up", timeout=4, exact=True)
+    time.sleep(2)
+    shot("lookup-sheet")
+    if tap_text("Download", timeout=5):
+        log("downloading dictionary")
+        wait_for(["Add to Anki"], timeout=10)
+        for _ in range(60):
+            root, _ = dump()
+            if find(root, "Downloading") is None and find(root, "Download") is None:
+                break
+            time.sleep(5)
+    time.sleep(2)
+    shot("lookup-results")
+    return True
+
+
+def add_to_anki():
+    log("== Add to Anki")
+    if not tap_text("Add to Anki", timeout=8, exact=True):
+        return
+    time.sleep(2)
+    shot("anki-permission-or-result")
+    for label in ("Allow", "ALLOW", "While using the app"):
+        if tap_text(label, timeout=3, exact=True):
+            break
+    time.sleep(3)
+    shot("anki-added-notice")
+    if tap_text("Edit", timeout=4, exact=True):
+        time.sleep(4)
+        shot("anki-note-opened")
+
+
+def main():
+    adb("logcat", "-c")
+    set_up_ankidroid()
+    onboarding()
+    if add_book_and_open():
+        if read_and_look_up():
+            add_to_anki()
+    with open(os.path.join(OUT, "logcat.txt"), "w") as f:
+        f.write(adb("logcat", "-d", "-v", "time"))
+    with open(os.path.join(OUT, "steps.log"), "w") as f:
+        f.write("\n".join(log_lines) + "\n")
+
+
+if __name__ == "__main__":
+    main()
