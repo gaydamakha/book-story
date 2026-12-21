@@ -238,10 +238,30 @@ def add_book_and_open():
 
 def read_and_look_up():
     log("== Select a word and look it up")
-    # Turn a few pages so we're past the title page and into running text.
-    for _ in range(6):
-        adb("shell", "input", "keyevent", "KEYCODE_VOLUME_DOWN")
-        time.sleep(1)
+    tap_text("Got it", timeout=4, exact=True)  # system "Viewing full screen" hint
+    size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))
+    w, h = map(int, size[-1]) if size else (1080, 2400)
+
+    def page_text():
+        r, _ = dump()
+        return "".join((n.get("text") or "") for n in r.iter("node")) if r is not None else ""
+
+    # Volume-down should turn the page ("Page turns only" is on by default).
+    before = page_text()
+    adb("shell", "input", "keyevent", "KEYCODE_VOLUME_DOWN")
+    time.sleep(2)
+    log("volume-down turned the page: " + str(page_text() != before))
+    shot("after-volume-down")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK") if find(dump()[0], "Automatically caption") else None
+
+    # Then tap the right edge until a page with running text shows up.
+    root = None
+    for i in range(12):
+        root, _ = dump()
+        if root is not None and any(len(n.get("text") or "") > 200 for n in root.iter("node")):
+            break
+        adb("shell", "input", "tap", str(w * 92 // 100), str(h // 2))
+        time.sleep(1.5)
     shot("reader-page")
     root, _ = dump()
     # Longest text node on screen = a paragraph.
