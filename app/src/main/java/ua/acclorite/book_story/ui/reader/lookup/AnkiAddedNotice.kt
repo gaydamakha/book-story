@@ -45,7 +45,7 @@ fun AnkiAddedNotice() {
     val context = LocalContext.current
 
     LaunchedEffect(added.id) {
-        delay(5_000)
+        delay(8_000)
         AnkiNotice.dismiss(added.id)
     }
 

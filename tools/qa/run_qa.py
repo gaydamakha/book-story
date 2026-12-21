@@ -59,15 +59,16 @@ def dump():
     return None, ""
 
 
-def shot(name):
+def shot(name, with_dump=True):
     global step_no
     step_no += 1
     base = os.path.join(OUT, f"{step_no:02d}-{name}")
     with open(base + ".png", "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
-    _, xml = dump()
-    with open(base + ".xml", "w") as f:
-        f.write(xml)
+    if with_dump:
+        _, xml = dump()
+        with open(base + ".xml", "w") as f:
+            f.write(xml)
     log(f"screenshot {base}.png")
 
 
@@ -323,17 +324,12 @@ def add_to_anki():
     for label in ("Allow", "ALLOW", "While using the app"):
         if tap_text(label, timeout=3, exact=True):
             break
-    time.sleep(3)
-    shot("anki-added-notice")
-    # The notice is a popup window, so look in every window.
-    node = find_in_all_windows("Edit")
-    if node is not None:
-        log("tap 'Edit' in the notice")
-        tap_node(node)
-    else:
-        # A non-focusable popup isn't in uiautomator dumps: tap where "Edit" sits (right end of the notice).
-        log("tap 'Edit' by position")
-        adb("shell", "input", "tap", "964", "2272")
+    time.sleep(2)
+    # The notice hides itself after a few seconds, so no slow UI dump before tapping it.
+    shot("anki-added-notice", with_dump=False)
+    # A non-focusable popup isn't in uiautomator dumps: tap where "Edit" sits (right end of the notice).
+    log("tap 'Edit' by position")
+    adb("shell", "input", "tap", "964", "2272")
     time.sleep(4)
     shot("anki-note-opened")
 
