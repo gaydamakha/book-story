@@ -36,14 +36,25 @@ def adb(*args, check=False, capture=True):
 
 
 def dump():
-    for _ in range(3):
+    for _ in range(6):
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
         xml = adb("exec-out", "cat", "/sdcard/ui.xml")
         if xml.strip().startswith("<?xml"):
             try:
-                return ET.fromstring(xml), xml
+                root = ET.fromstring(xml)
             except ET.ParseError:
-                pass
+                time.sleep(1)
+                continue
+            # A slow emulator shows "X isn't responding" dialogs; keep waiting.
+            if find(root, "isn't responding") is not None:
+                w = find(root, "Wait", exact=True)
+                log("system ANR dialog: tapping Wait")
+                if w is not None:
+                    c = center(w)
+                    adb("shell", "input", "tap", str(c[0]), str(c[1]))
+                time.sleep(2)
+                continue
+            return root, xml
         time.sleep(1)
     return None, ""
 
@@ -284,6 +295,11 @@ def add_to_anki():
 
 def main():
     adb("logcat", "-c")
+    # Let the freshly booted emulator settle (launcher, package scans) before driving it.
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+    adb("shell", "wm", "dismiss-keyguard")
+    time.sleep(45)
+    dump()
     set_up_ankidroid()
     onboarding()
     if add_book_and_open():
