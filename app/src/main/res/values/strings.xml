@@ -543,6 +543,9 @@
     <string name="anki_add">Add to Anki</string>
     <string name="anki_added">Added to %1$s</string>
     <string name="anki_added_short">Added</string>
+    <string name="anki_added_word">Added \"%1$s\" to %2$s</string>
+    <string name="anki_added_duplicate">You already had %1$d card(s) for this word.</string>
+    <string name="anki_edit">Edit</string>
     <string name="anki_new_card">New Anki card</string>
     <string name="anki_card_type">Card type: %1$s. Change it in Settings > Reader > Dictionary.</string>
     <string name="anki_field_word">Word or expression</string>

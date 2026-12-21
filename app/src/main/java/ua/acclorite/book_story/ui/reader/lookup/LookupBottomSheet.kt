@@ -5,7 +5,6 @@
 
 package ua.acclorite.book_story.ui.reader.lookup
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -23,10 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,7 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -68,7 +62,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ua.acclorite.book_story.R
 import com.ichi2.anki.api.AddContentApi
 import ua.acclorite.book_story.data.ai.AiExplanation
-import ua.acclorite.book_story.data.anki.CardDraft
 import ua.acclorite.book_story.presentation.reader.lookup.AnkiReadiness
 import ua.acclorite.book_story.data.dictionary.DictEntry
 import ua.acclorite.book_story.data.dictionary.DictionaryRepository
@@ -94,19 +87,17 @@ fun LookupBottomSheet(
     val deckSetting = settings.ankiDeck.value
     LaunchedEffect(request.requestId) { model.start(request) }
 
-    val context = LocalContext.current
     val notInstalled = stringResource(R.string.anki_not_installed)
     val permissionDenied = stringResource(R.string.anki_permission_denied)
+    val addToAnki = { model.addToAnki(preset, deckPerBook, deckSetting) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) model.sendCard(preset) else model.ankiFailed(permissionDenied)
+        if (granted) addToAnki() else model.ankiFailed(permissionDenied)
     }
-    val addedTo = state.ankiAddedTo
-    LaunchedEffect(addedTo) {
-        if (addedTo != null) {
-            Toast.makeText(context, context.getString(R.string.anki_added, addedTo), Toast.LENGTH_SHORT).show()
-        }
+    // Added: close the popup so the reader can keep reading; the notice shows at the bottom.
+    LaunchedEffect(state.ankiDone) {
+        if (state.ankiDone) onDismiss()
     }
 
     ModalBottomSheet(
@@ -126,17 +117,13 @@ fun LookupBottomSheet(
             onExplainWithAi = if (apiKey.isBlank()) null else {
                 { model.explainWithAi(apiKey, aiLanguage) }
             },
-            onAddToAnki = { model.startCard(preset, deckPerBook, deckSetting) },
-            onEditDraft = { model.editDraft(it, preset) },
-            onCancelCard = model::cancelCard,
-            onSendCard = {
+            onAddToAnki = {
                 when (model.ankiReadiness()) {
-                    AnkiReadiness.READY -> model.sendCard(preset)
+                    AnkiReadiness.READY -> addToAnki()
                     AnkiReadiness.NO_PERMISSION -> permissionLauncher.launch(AddContentApi.READ_WRITE_PERMISSION)
                     AnkiReadiness.NOT_INSTALLED -> model.ankiFailed(notInstalled)
                 }
-            },
-            presetTitle = stringResource(preset.title)
+            }
         )
     }
 }
@@ -148,17 +135,8 @@ private fun LookupContent(
     onSelect: (SelectedSense) -> Unit,
     onDownload: () -> Unit,
     onExplainWithAi: (() -> Unit)?,
-    onAddToAnki: () -> Unit,
-    onEditDraft: (CardDraft) -> Unit,
-    onCancelCard: () -> Unit,
-    onSendCard: () -> Unit,
-    presetTitle: String
+    onAddToAnki: () -> Unit
 ) {
-    val draft = state.draft
-    if (draft != null) {
-        CardEditor(state, draft, presetTitle, onEditDraft, onCancelCard, onSendCard)
-        return
-    }
 
     var query by remember(state.request?.requestId) { mutableStateOf(state.query) }
     LaunchedEffect(state.query) { query = state.query }
@@ -187,24 +165,22 @@ private fun LookupContent(
 
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onAddToAnki) {
-                Icon(Icons.Default.Add, contentDescription = null)
+            Button(onClick = onAddToAnki, enabled = !state.ankiSending) {
+                if (state.ankiSending) {
+                    CircularProgressIndicator(Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                }
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.anki_add))
             }
-            if (state.ankiAddedTo != null) {
-                Spacer(Modifier.width(10.dp))
-                Icon(
-                    Icons.Default.CheckCircle, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    stringResource(R.string.anki_added_short),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+        }
+        state.ankiError?.let {
+            Text(
+                it, color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
 
         if (onExplainWithAi != null) {
@@ -332,88 +308,6 @@ private fun AiResultCard(result: AiExplanation, selected: Boolean, onClick: () -
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun CardEditor(
-    state: LookupState,
-    draft: CardDraft,
-    presetTitle: String,
-    onEdit: (CardDraft) -> Unit,
-    onCancel: () -> Unit,
-    onSend: () -> Unit
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(stringResource(R.string.anki_new_card), style = MaterialTheme.typography.titleLarge)
-        Text(
-            stringResource(R.string.anki_card_type, presetTitle),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        OutlinedTextField(
-            value = draft.word, onValueChange = { onEdit(draft.copy(word = it)) },
-            label = { Text(stringResource(R.string.anki_field_word)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        if (state.duplicates > 0) {
-            Text(
-                stringResource(R.string.anki_duplicate, state.duplicates),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-        OutlinedTextField(
-            value = draft.meaning, onValueChange = { onEdit(draft.copy(meaning = it)) },
-            label = { Text(stringResource(R.string.anki_field_meaning)) },
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = draft.translation, onValueChange = { onEdit(draft.copy(translation = it)) },
-            label = { Text(stringResource(R.string.anki_field_translation)) },
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = draft.context, onValueChange = { onEdit(draft.copy(context = it)) },
-            label = { Text(stringResource(R.string.anki_field_context)) },
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = draft.deck, onValueChange = { onEdit(draft.copy(deck = it)) },
-            label = { Text(stringResource(R.string.anki_field_deck)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-
-        state.ankiError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
-
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.anki_cancel)) }
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = onSend,
-                enabled = !state.ankiSending && draft.word.isNotBlank()
-            ) {
-                if (state.ankiSending) {
-                    CircularProgressIndicator(Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
-                } else {
-                    Text(stringResource(R.string.anki_send))
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }
 

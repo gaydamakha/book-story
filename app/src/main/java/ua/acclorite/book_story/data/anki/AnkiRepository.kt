@@ -6,6 +6,7 @@
 package ua.acclorite.book_story.data.anki
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import com.ichi2.anki.api.AddContentApi
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -105,6 +106,33 @@ class AnkiRepository @Inject constructor(
     )
 
     companion object {
+        /**
+         * Opens AnkiDroid's card browser filtered to this note, one tap away from its editor.
+         * AnkiDroid offers its browser as a "process text" target, which is the only public entry
+         * point that accepts a search. Falls back to opening AnkiDroid.
+         */
+        fun openNote(context: Context, noteId: Long) {
+            val pkg = AddContentApi.getAnkiDroidPackageName(context) ?: return
+            val pm = context.packageManager
+            val query = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain").setPackage(pkg)
+            @Suppress("DEPRECATION")
+            val browser = pm.queryIntentActivities(query, 0)
+                .firstOrNull { it.activityInfo.name.contains("CardBrowser", ignoreCase = true) }
+                ?: pm.queryIntentActivities(query, 0).firstOrNull {
+                    it.loadLabel(pm).toString().contains("Browser", ignoreCase = true)
+                }
+            val intent = if (browser != null) {
+                Intent(Intent.ACTION_PROCESS_TEXT)
+                    .setType("text/plain")
+                    .setClassName(browser.activityInfo.packageName, browser.activityInfo.name)
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT, "nid:$noteId")
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+            } else {
+                pm.getLaunchIntentForPackage(pkg) ?: return
+            }
+            runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+
         const val DEFAULT_DECK = "Reader Dict"
         const val TAG = "reader_dict"
 

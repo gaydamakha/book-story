@@ -29,6 +29,7 @@ import ua.acclorite.book_story.presentation.reader.model.ReaderLayout
 import ua.acclorite.book_story.presentation.reader.model.ReaderPagedDirection
 import ua.acclorite.book_story.presentation.settings.SettingsEvent
 import ua.acclorite.book_story.data.dictionary.LookupRequest
+import ua.acclorite.book_story.ui.reader.lookup.AnkiAddedNotice
 import ua.acclorite.book_story.ui.theme.model.HorizontalAlignment
 
 @Composable
@@ -234,4 +235,6 @@ fun ReaderContent(
         leave = leave,
         navigateBack = navigateBack
     )
+
+    AnkiAddedNotice()
 }
