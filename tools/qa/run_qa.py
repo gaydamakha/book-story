@@ -176,6 +176,9 @@ def onboarding():
                          if (nd.get("text") or "").strip() in ("Download", "Downloads")
                          and (nd.get("resource-id") or "").endswith(":id/item_title")]
                 target = items[0] if items else (find(root, "Download", exact=True) or find(root, "Downloads", exact=True))
+                if target is None:
+                    # The picker may still be loading its folder list.
+                    _, target = wait_for(["Download", "Downloads"], timeout=15, exact=True)
                 if target is not None:
                     tap_node(target); in_download = True; log("picker: open Download")
                 else:
@@ -298,6 +301,9 @@ def main():
     # Let the freshly booted emulator settle (launcher, package scans) before driving it.
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
     adb("shell", "wm", "dismiss-keyguard")
+    # The Pixel launcher keeps hanging on CI emulators; apps are started directly instead.
+    adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher")
+    adb("shell", "settings", "put", "global", "anr_show_background", "0")
     time.sleep(45)
     dump()
     set_up_ankidroid()
