@@ -34,7 +34,8 @@ jobs:
           gh release view --repo ankidroid/Anki-Android --json tagName,assets \
             --jq '.tagName, (.assets[].name)' > qa-assets/anki-assets.txt
           cat qa-assets/anki-assets.txt
-          ASSET=$(grep -E 'full.*x86_64\.apk$' qa-assets/anki-assets.txt | head -1)
+          # The Play flavor matches what's on a phone (no all-files-access prompt).
+          ASSET=$(grep -E 'play-universal\.apk$' qa-assets/anki-assets.txt | head -1)
           [ -z "$ASSET" ] && ASSET=$(grep -E 'x86_64\.apk$' qa-assets/anki-assets.txt | head -1)
           [ -z "$ASSET" ] && ASSET=$(grep -E 'universal\.apk$' qa-assets/anki-assets.txt | head -1)
           echo "Using $ASSET"
