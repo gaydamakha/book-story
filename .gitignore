@@ -13,4 +13,5 @@
 /captures
 .externalNativeBuild
 .cxx
-local.properties__pycache__/
+local.properties
+__pycache__/
