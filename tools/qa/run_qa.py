@@ -327,11 +327,13 @@ def add_to_anki():
     shot("anki-added-notice")
     # The notice is a popup window, so look in every window.
     node = find_in_all_windows("Edit")
-    if node is None:
-        log("NOT FOUND: 'Edit' in the notice")
-        return
-    log("tap 'Edit' in the notice")
-    tap_node(node)
+    if node is not None:
+        log("tap 'Edit' in the notice")
+        tap_node(node)
+    else:
+        # A non-focusable popup isn't in uiautomator dumps: tap where "Edit" sits (right end of the notice).
+        log("tap 'Edit' by position")
+        adb("shell", "input", "tap", "964", "2272")
     time.sleep(4)
     shot("anki-note-opened")
 
