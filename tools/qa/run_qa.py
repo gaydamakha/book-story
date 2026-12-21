@@ -161,7 +161,7 @@ def onboarding():
         root, _ = dump()
         pkg = root.find("node").get("package") if root is not None and root.find("node") is not None else ""
         if "documentsui" in pkg:
-            # System folder picker: open Download, then "Use this folder", then "Allow".
+            # System folder picker (Android won't grant Download): open Documents, then "Use this folder", then "Allow".
             picker_steps += 1
             if picker_steps in (1, 4, 8):
                 shot(f"picker-{picker_steps}")
@@ -173,16 +173,16 @@ def onboarding():
             else:
                 # Folder entries are list items; the drawer/breadcrumb may also say Download.
                 items = [nd for nd in root.iter("node")
-                         if (nd.get("text") or "").strip() in ("Download", "Downloads")
+                         if (nd.get("text") or "").strip() in ("Documents",)
                          and (nd.get("resource-id") or "").endswith(":id/item_title")]
-                target = items[0] if items else (find(root, "Download", exact=True) or find(root, "Downloads", exact=True))
+                target = items[0] if items else find(root, "Documents", exact=True)
                 if target is None:
                     # The picker may still be loading its folder list.
-                    _, target = wait_for(["Download", "Downloads"], timeout=15, exact=True)
+                    _, target = wait_for(["Documents"], timeout=15, exact=True)
                 if target is not None:
-                    tap_node(target); in_download = True; log("picker: open Download")
+                    tap_node(target); in_download = True; log("picker: open Documents")
                 else:
-                    log("picker: no Download folder visible")
+                    log("picker: no Documents folder visible")
                     adb("shell", "input", "keyevent", "KEYCODE_BACK")
             time.sleep(2)
             continue
