@@ -277,14 +277,22 @@ def read_and_look_up():
     adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "1200")
     time.sleep(2)
     shot("selection")
-    if not tap_text("Look up", timeout=6, exact=True):
-        # The toolbar may hide it in the overflow menu.
-        root, _ = dump()
-        more = find(root, "More options")
-        if more is not None:
-            tap_node(more)
-            shot("selection-overflow")
-            tap_text("Look up", timeout=4, exact=True)
+    # The floating text toolbar is its own window, which a plain dump doesn't include.
+    adb("shell", "uiautomator", "dump", "--windows", "/sdcard/ui-all.xml")
+    xml_all = adb("exec-out", "cat", "/sdcard/ui-all.xml")
+    node = None
+    try:
+        node = find(ET.fromstring(xml_all), "Look up", exact=True)
+    except ET.ParseError:
+        pass
+    if node is not None:
+        log("tap 'Look up' (from all-windows dump)")
+        tap_node(node)
+    else:
+        # Fall back to where the toolbar's first item sits: just above the selected word.
+        log("tap 'Look up' by position")
+        adb("shell", "input", "tap", str(x - 40), str(y - 125))
+        time.sleep(1.5)
     time.sleep(2)
     shot("lookup-sheet")
     if tap_text("Download", timeout=5):
