@@ -5,16 +5,20 @@
 
 package ua.acclorite.book_story.data.anki
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import com.ichi2.anki.FlashCardsContract
 import com.ichi2.anki.api.AddContentApi
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class AnkiException(message: String) : Exception(message)
 
@@ -112,7 +116,27 @@ class AnkiRepository @Inject constructor(
          * AnkiDroid offers its browser as a "process text" target, which is the only public entry
          * point that accepts a search. Falls back to opening AnkiDroid.
          */
-        fun openNote(context: Context, noteId: Long) {
+        /**
+         * Opens AnkiDroid's card browser on the note. The browser searches only its current deck,
+         * which (until the user picks another deck there) is AnkiDroid's selected deck, so the
+         * note's deck is selected first.
+         */
+        fun openNote(context: Context, noteId: Long, deckName: String) {
+            val app = context.applicationContext
+            Thread {
+                runCatching { selectDeck(app, deckName) }
+                Handler(Looper.getMainLooper()).post { startBrowser(context, noteId) }
+            }.start()
+        }
+
+        private fun selectDeck(context: Context, deckName: String) {
+            val deckId = AddContentApi(context).deckList?.entries
+                ?.firstOrNull { it.value.equals(deckName, ignoreCase = true) }?.key ?: return
+            val values = ContentValues().apply { put(FlashCardsContract.Deck.DECK_ID, deckId) }
+            context.contentResolver.update(FlashCardsContract.Deck.CONTENT_SELECTED_URI, values, null, null)
+        }
+
+        private fun startBrowser(context: Context, noteId: Long) {
             val pkg = AddContentApi.getAnkiDroidPackageName(context) ?: return
             val pm = context.packageManager
             // Newer AnkiDroid: the card browser deep link, always available.

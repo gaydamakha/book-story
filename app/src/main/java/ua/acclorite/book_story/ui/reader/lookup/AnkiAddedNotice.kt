@@ -65,7 +65,7 @@ fun AnkiAddedNotice() {
                 .fillMaxWidth()
                 .clickable {
                     AnkiNotice.dismiss(added.id)
-                    AnkiRepository.openNote(context, added.noteId)
+                    AnkiRepository.openNote(context, added.noteId, added.deck)
                 }
         ) {
             Row(
