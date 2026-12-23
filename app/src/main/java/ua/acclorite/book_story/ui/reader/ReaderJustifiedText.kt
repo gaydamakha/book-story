@@ -6,6 +6,7 @@
 package ua.acclorite.book_story.ui.reader
 
 import android.os.Build
+import android.util.Log
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -29,6 +30,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import ua.acclorite.book_story.ui.common.components.common.StyledText
+import kotlin.math.abs
+
+private const val TAG = "ReaderJustify"
 
 /**
  * Justified paragraph text whose selection highlight lines up with the words.
@@ -127,8 +131,10 @@ private fun justifyBySpacing(
         ).getLineRight(0)
         val target = width - if (line == 0) firstIndent else restIndent
         // Half a pixel short of the edge so rounding can't push a word to the next line.
+        // Negative when the platform shrank this line's spaces (it may, by up to a third,
+        // when justifying), so the spaces are narrowed to match.
         val extra = (target - natural - 0.5f) / spaces.size
-        if (extra <= 0.05f) continue
+        if (abs(extra) <= 0.05f) continue
         val spacing = with(density) { (baseSpacing + extra).toSp() }
         spaces.forEach { builder.addStyle(SpanStyle(letterSpacing = spacing), it, it + 1) }
         changed = true
@@ -141,9 +147,15 @@ private fun justifyBySpacing(
     val second = measurer.measure(
         justifiedText, justifiedStyle, constraints = constraints, density = density, layoutDirection = layoutDirection
     )
-    if (second.lineCount != first.lineCount) return null
+    if (second.lineCount != first.lineCount) {
+        Log.d(TAG, "fallback: ${first.lineCount} lines became ${second.lineCount}: \"${text.take(40)}\"")
+        return null
+    }
     for (line in 0 until first.lineCount) {
-        if (second.getLineEnd(line) != first.getLineEnd(line)) return null
+        if (second.getLineEnd(line) != first.getLineEnd(line)) {
+            Log.d(TAG, "fallback: line $line moved: \"${text.take(40)}\"")
+            return null
+        }
     }
     return justifiedText to justifiedStyle
 }
