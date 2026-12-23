@@ -29,6 +29,17 @@ android {
         }
     }
 
+    // One debug key for every build (CI included), so a new build installs over the old one
+    // instead of failing with "signatures do not match". It only signs debug builds.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     // Build types configuration
     buildTypes {
         getByName("debug") {
