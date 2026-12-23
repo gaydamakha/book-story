@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -106,7 +107,16 @@ fun LookupBottomSheet(
             .fillMaxHeight(0.65f),
         hasFixedHeight = true,
         onDismissRequest = onDismiss,
-        sheetGesturesEnabled = true
+        // Swiping down closed the sheet while scrolling through meanings. Close with the X
+        // (or back, or a tap on the page above) instead.
+        sheetGesturesEnabled = false,
+        dragHandle = {
+            Box(Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterEnd)) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.lookup_close))
+                }
+            }
+        }
     ) {
         LookupContent(
             state = state,

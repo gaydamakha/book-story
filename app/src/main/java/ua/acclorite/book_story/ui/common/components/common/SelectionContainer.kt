@@ -8,8 +8,6 @@
 
 package ua.acclorite.book_story.ui.common.components.common
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.view.ActionMode
 import android.view.Menu
@@ -24,7 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.NativeClipboard
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.TextToolbar
@@ -145,6 +147,7 @@ private class FloatingTextActionModeCallback(
 private class SelectionToolbar(
     private val view: View,
     context: Context,
+    private val clipboard: CapturingClipboard,
     private val onCopyRequest: (() -> Unit)?,
     private val onShareRequest: ((String) -> Unit)?,
     private val onWebSearchRequest: ((String) -> Unit)?,
@@ -153,9 +156,6 @@ private class SelectionToolbar(
 ) : TextToolbar {
     private var actionMode: ActionMode? = null
     private val callback = TextActionModeCallback(context = context)
-
-    val clipboardManager =
-        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
     override var status: TextToolbarStatus by mutableStateOf(TextToolbarStatus.Hidden)
 
@@ -168,69 +168,21 @@ private class SelectionToolbar(
     ) {
         callback.rect = rect
         callback.onCopyRequested = {
+            clipboard.capture = null
             onCopyRequested?.invoke()
             onCopyRequest?.invoke()
         }
-        callback.onShareRequested = {
-            val previousClipboard = clipboardManager.primaryClip
+        // Share, web search, translate and look up need the selected text. Compose only hands it
+        // out by copying, so the copy is caught here and never reaches the system clipboard
+        // (which would show Android's clipboard pop-up and race with the action).
+        fun withSelectedText(action: ((String) -> Unit)?, clean: Boolean): () -> Unit = {
+            clipboard.capture = { text -> action?.invoke(if (clean) text.oneLine() else text) }
             onCopyRequested?.invoke()
-            val currentClipboard = clipboardManager.text
-
-            onShareRequest?.invoke(currentClipboard.toString())
-
-            if (previousClipboard != null) {
-                clipboardManager.setPrimaryClip(
-                    previousClipboard
-                )
-            } else {
-                clipboardManager.setPrimaryClip(ClipData.newPlainText(null, " "))
-            }
         }
-        callback.onWebSearchRequested = {
-            val previousClipboard = clipboardManager.primaryClip
-            onCopyRequested?.invoke()
-            val currentClipboard = clipboardManager.text
-
-            onWebSearchRequest?.invoke(currentClipboard.toString().oneLine())
-
-            if (previousClipboard != null) {
-                clipboardManager.setPrimaryClip(
-                    previousClipboard
-                )
-            } else {
-                clipboardManager.setPrimaryClip(ClipData.newPlainText(null, " "))
-            }
-        }
-        callback.onTranslateRequested = {
-            val previousClipboard = clipboardManager.primaryClip
-            onCopyRequested?.invoke()
-            val currentClipboard = clipboardManager.text
-
-            onTranslateRequest?.invoke(currentClipboard.toString().oneLine())
-
-            if (previousClipboard != null) {
-                clipboardManager.setPrimaryClip(
-                    previousClipboard
-                )
-            } else {
-                clipboardManager.setPrimaryClip(ClipData.newPlainText(null, " "))
-            }
-        }
-        callback.onDictionaryRequested = {
-            val previousClipboard = clipboardManager.primaryClip
-            onCopyRequested?.invoke()
-            val currentClipboard = clipboardManager.text
-
-            onDictionaryRequest?.invoke(currentClipboard.toString().oneLine())
-
-            if (previousClipboard != null) {
-                clipboardManager.setPrimaryClip(
-                    previousClipboard
-                )
-            } else {
-                clipboardManager.setPrimaryClip(ClipData.newPlainText(null, " "))
-            }
-        }
+        callback.onShareRequested = withSelectedText(onShareRequest, clean = false)
+        callback.onWebSearchRequested = withSelectedText(onWebSearchRequest, clean = true)
+        callback.onTranslateRequested = withSelectedText(onTranslateRequest, clean = true)
+        callback.onDictionaryRequested = withSelectedText(onDictionaryRequest, clean = true)
 
         if (actionMode == null) {
             status = TextToolbarStatus.Shown
@@ -269,11 +221,14 @@ fun SelectionContainer(
 ) {
     val view = LocalView.current
     val context = LocalContext.current
+    val systemClipboard = LocalClipboard.current
+    val clipboard = remember(systemClipboard) { CapturingClipboard(systemClipboard) }
 
-    val selectionToolbar = remember {
+    val selectionToolbar = remember(clipboard) {
         SelectionToolbar(
             view = view,
             context = context,
+            clipboard = clipboard,
 
             onCopyRequest = {
                 onCopyRequested()
@@ -299,11 +254,35 @@ fun SelectionContainer(
     }
 
     CompositionLocalProvider(
-        LocalTextToolbar provides selectionToolbar
+        LocalTextToolbar provides selectionToolbar,
+        LocalClipboard provides clipboard
     ) {
         SelectionContainer {
             content(isToolbarHidden.value)
         }
+    }
+}
+
+/**
+ * The system clipboard, except that the next copy can be taken by [capture] instead.
+ */
+private class CapturingClipboard(private val system: Clipboard) : Clipboard {
+    var capture: ((String) -> Unit)? = null
+
+    override val nativeClipboard: NativeClipboard
+        get() = system.nativeClipboard
+
+    override suspend fun getClipEntry(): ClipEntry? = system.getClipEntry()
+
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+        val take = capture
+        if (take != null) {
+            capture = null
+            val text = clipEntry?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+            if (!text.isNullOrBlank()) take(text)
+            return
+        }
+        system.setClipEntry(clipEntry)
     }
 }
 
