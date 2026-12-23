@@ -191,7 +191,7 @@ private class SelectionToolbar(
             onCopyRequested?.invoke()
             val currentClipboard = clipboardManager.text
 
-            onWebSearchRequest?.invoke(currentClipboard.toString())
+            onWebSearchRequest?.invoke(currentClipboard.toString().oneLine())
 
             if (previousClipboard != null) {
                 clipboardManager.setPrimaryClip(
@@ -206,7 +206,7 @@ private class SelectionToolbar(
             onCopyRequested?.invoke()
             val currentClipboard = clipboardManager.text
 
-            onTranslateRequest?.invoke(currentClipboard.toString())
+            onTranslateRequest?.invoke(currentClipboard.toString().oneLine())
 
             if (previousClipboard != null) {
                 clipboardManager.setPrimaryClip(
@@ -221,7 +221,7 @@ private class SelectionToolbar(
             onCopyRequested?.invoke()
             val currentClipboard = clipboardManager.text
 
-            onDictionaryRequest?.invoke(currentClipboard.toString())
+            onDictionaryRequest?.invoke(currentClipboard.toString().oneLine())
 
             if (previousClipboard != null) {
                 clipboardManager.setPrimaryClip(
@@ -306,3 +306,6 @@ fun SelectionContainer(
         }
     }
 }
+
+/** Justified reader text breaks lines with line breaks; a selection is one line of words. */
+private fun String.oneLine(): String = replace(Regex("\\s+"), " ").trim()

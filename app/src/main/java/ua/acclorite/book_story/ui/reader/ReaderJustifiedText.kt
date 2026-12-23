@@ -141,21 +141,37 @@ private fun justifyBySpacing(
     }
     if (!changed) return null
 
-    val justifiedText = builder.toAnnotatedString()
+    val spaced = builder.toAnnotatedString()
+    // Pin the platform's breaks: the space each wrapped line ends with becomes a line break
+    // (same length, so offsets are unchanged). Not when the first line has its own indent,
+    // since every line after a break would then get it too.
+    val justifiedText = if (firstIndent == restIndent) {
+        val chars = spaced.text.toCharArray()
+        for (line in 0 until first.lineCount - 1) {
+            val end = first.getLineEnd(line)
+            if (chars[end - 1] == ' ') chars[end - 1] = '\n'
+        }
+        AnnotatedString(String(chars), spaced.spanStyles, spaced.paragraphStyles)
+    } else spaced
     // Lines are now full, so greedy breaking reproduces the platform's breaks; check it does.
     val justifiedStyle = flush.copy(lineBreak = LineBreak.Simple)
     val second = measurer.measure(
         justifiedText, justifiedStyle, constraints = constraints, density = density, layoutDirection = layoutDirection
     )
+    for (line in 0 until minOf(first.lineCount, second.lineCount)) {
+        if (second.getLineEnd(line) != first.getLineEnd(line)) {
+            Log.d(
+                TAG,
+                "fallback: line $line ends at ${second.getLineEnd(line)} not ${first.getLineEnd(line)}, " +
+                    "right ${second.getLineRight(line)} of $width, pinned=${firstIndent == restIndent}: " +
+                    "\"${text.subSequence(first.getLineStart(line), first.getLineEnd(line))}\""
+            )
+            return null
+        }
+    }
     if (second.lineCount != first.lineCount) {
         Log.d(TAG, "fallback: ${first.lineCount} lines became ${second.lineCount}: \"${text.take(40)}\"")
         return null
-    }
-    for (line in 0 until first.lineCount) {
-        if (second.getLineEnd(line) != first.getLineEnd(line)) {
-            Log.d(TAG, "fallback: line $line moved: \"${text.take(40)}\"")
-            return null
-        }
     }
     return justifiedText to justifiedStyle
 }
