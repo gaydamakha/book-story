@@ -334,6 +334,33 @@ def add_to_anki():
     shot("anki-note-opened")
 
 
+def select_on_wide_line():
+    """Long-press words on a line with wide justified gaps (the selection drifts there on Android 15+)."""
+    log("== Selection on a wide justified line")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")  # back from AnkiDroid to the reader
+    time.sleep(4)
+    root, _ = dump()
+    para = None
+    for node in (root.iter("node") if root is not None else []):
+        if (node.get("text") or "").startswith("Credits"):
+            para = node
+            break
+    if para is None:
+        log("NOT FOUND: the 'Credits' paragraph")
+        shot("wide-line-missing")
+        return
+    x1, y1, x2, y2 = bounds(para)
+    y = y1 + 26  # middle of the first line
+    for name, x in (("middle", (x1 + x2) // 2), ("right", x2 - 70)):
+        log(f"long-press {name} word at {x},{y} in {para.get('bounds')}")
+        adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "1200")
+        time.sleep(2)
+        shot(f"wide-line-{name}", with_dump=False)
+        # Tap the same word again to collapse the selection without leaving the page.
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(2)
+
+
 def main():
     adb("logcat", "-c")
     # Let the freshly booted emulator settle (launcher, package scans) before driving it.
@@ -349,6 +376,7 @@ def main():
     if add_book_and_open():
         if read_and_look_up():
             add_to_anki()
+            select_on_wide_line()
     with open(os.path.join(OUT, "logcat.txt"), "w") as f:
         f.write(adb("logcat", "-d", "-v", "time"))
     with open(os.path.join(OUT, "steps.log"), "w") as f:
