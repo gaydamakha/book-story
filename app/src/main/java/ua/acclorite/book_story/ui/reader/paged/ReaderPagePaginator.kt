@@ -319,3 +319,15 @@ fun findReaderPage(pages: List<ReaderPage>, position: ReaderPagePosition): Int {
                 it.position.nodeId == position.nodeId && it.position.offset <= position.offset
     }.coerceAtLeast(0)
 }
+
+/**
+ * Where the reader is once page [index] of [pages] is shown. If that page still holds the
+ * current [reading] position (the pages were only laid out again, e.g. after a size change),
+ * the exact position is kept; otherwise (a page turn) it's the shown page's start.
+ * Moving the position to the page start on every re-layout made it drift back a page
+ * whenever the layout briefly changed and then changed back.
+ */
+fun readingPositionOn(pages: List<ReaderPage>, index: Int, reading: ReaderPagePosition): ReaderPagePosition {
+    val page = pages[index]
+    return if (findReaderPage(pages, reading) == index) reading else page.position
+}

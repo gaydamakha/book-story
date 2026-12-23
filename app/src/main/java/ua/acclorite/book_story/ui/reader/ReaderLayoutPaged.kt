@@ -7,6 +7,7 @@
 package ua.acclorite.book_story.ui.reader
 
 import android.os.Build
+import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -90,6 +91,7 @@ import ua.acclorite.book_story.ui.reader.paged.ReaderPagePosition
 import ua.acclorite.book_story.ui.reader.paged.ReaderTextMeasurement
 import ua.acclorite.book_story.ui.reader.paged.findReaderPage
 import ua.acclorite.book_story.ui.reader.paged.paginateReaderPages
+import ua.acclorite.book_story.ui.reader.paged.readingPositionOn
 import ua.acclorite.book_story.ui.reader.paged.loadReaderPageWindow
 import ua.acclorite.book_story.ui.theme.model.HorizontalAlignment
 import kotlin.math.ceil
@@ -348,7 +350,8 @@ fun ReaderLayoutPaged(
                             .coerceIn(nextPages.indices)
                         withFrameNanos { }
                         pagerState.scrollToPage(pageIndex + leadingPages)
-                        val position = nextPages[pageIndex].position
+                        val position = readingPositionOn(nextPages, pageIndex, target)
+                        Log.d("ReaderPaged", "layout ${width}x$height: $target -> page $pageIndex at $position")
                         anchorNodeId = position.nodeId.id
                         anchorOffset = position.offset
                     }
@@ -381,12 +384,16 @@ fun ReaderLayoutPaged(
                                 }
                                 return@collect
                             }
-                            anchorNodeId = page.position.nodeId.id
-                            anchorOffset = page.position.offset
+                            val position = readingPositionOn(
+                                pages, index - leadingPages,
+                                ReaderPagePosition(NodeId(anchorNodeId), anchorOffset)
+                            )
+                            anchorNodeId = position.nodeId.id
+                            anchorOffset = position.offset
                             updateProgress(
                                 ReaderEvent.OnUpdateProgress(
-                                    currentNodeId = page.position.nodeId,
-                                    currentNodeIntraOffset = page.position.offset,
+                                    currentNodeId = position.nodeId,
+                                    currentNodeIntraOffset = position.offset,
                                     currentNodeOffset = page.items.first().node.node.position.offset
                                 )
                             )

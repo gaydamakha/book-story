@@ -153,4 +153,28 @@ class ReaderPagePaginatorTest {
         assertEquals(listOf(0, 2), pages.single().items.map { it.node.node.id.id })
         assertFalse(pages.single().items.any { it.node is ReaderNode.Image })
     }
+
+    @Test
+    fun `A temporary re-layout does not move the reader back a page`() = runBlocking {
+        val nodes = listOf(paragraph(0, "abcdefghijklmnopqrstuvwxyz0123"))
+        val normal = paginateReaderPages(nodes, config, ::measure)
+        val reading = normal[2].position
+        assertEquals(ReaderPagePosition(NodeId(0), 16), reading)
+
+        // For a moment the page is taller (e.g. system bars hide), so pages break elsewhere.
+        val taller = paginateReaderPages(nodes, config.copy(height = 30), ::measure)
+        val shown = findReaderPage(taller, reading)
+        val kept = readingPositionOn(taller, shown, reading)
+
+        // Back to the normal size: still on the page the reader was reading.
+        assertEquals(2, findReaderPage(normal, kept))
+    }
+
+    @Test
+    fun `Turning to another page reads from that page's start`() = runBlocking {
+        val pages = paginateReaderPages(listOf(paragraph(0, "abcdefghijklmnopqrstuvwxyz0123")), config, ::measure)
+
+        assertEquals(pages[3].position, readingPositionOn(pages, 3, pages[2].position))
+        assertEquals(pages[1].position, readingPositionOn(pages, 1, pages[2].position))
+    }
 }
