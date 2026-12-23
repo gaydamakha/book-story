@@ -9,6 +9,9 @@ on:
       api_level:
         description: Emulator API level (e.g. 34, 36, 37.0)
         default: "34"
+      results_suffix:
+        description: Suffix for the results branch (e.g. -baseline), so parallel runs don't overwrite each other
+        default: ""
 
 permissions:
   contents: write
@@ -87,4 +90,4 @@ jobs:
           echo "run ${{ github.run_id }} for ${{ github.sha }}" > RUN.txt
           git add -A
           git commit -q -m "QA run ${{ github.run_id }} (${{ github.sha }})"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" qa-results
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "qa-results:qa-results${{ inputs.results_suffix }}"

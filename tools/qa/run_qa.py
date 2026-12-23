@@ -337,8 +337,9 @@ def add_to_anki():
 def select_on_wide_line():
     """Long-press words on a line with wide justified gaps (the selection drifts there on Android 15+)."""
     log("== Selection on a wide justified line")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")  # back from AnkiDroid to the reader
-    time.sleep(4)
+    # Back from AnkiDroid to the reader: bring Reader Dict's task to the front.
+    adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(5)
     root, _ = dump()
     para = None
     for node in (root.iter("node") if root is not None else []):
