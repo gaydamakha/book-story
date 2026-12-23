@@ -1,0 +1,57 @@
+[11:34:23] == AnkiDroid first launch
+[11:34:34] screenshot qa-out/01-ankidroid-first-launch.png
+[11:34:36] ankidroid: tap 'Get started'
+[11:34:44] screenshot qa-out/02-ankidroid-ready.png
+[11:34:44] == Reader Dict onboarding
+[11:34:54] screenshot qa-out/03-app-launch.png
+[11:34:56] onboarding: tap 'Next'
+[11:35:02] onboarding: tap 'Next'
+[11:35:07] onboarding: tap 'Add folder'
+[11:35:14] screenshot qa-out/04-picker-1.png
+[11:35:16] picker: open Documents
+[11:35:21] picker: use this folder
+[11:35:27] picker: allow
+[11:35:31] onboarding: tap 'Next'
+[11:35:36] onboarding: tap 'Done'
+[11:35:43] screenshot qa-out/05-after-onboarding.png
+[11:35:43] == Browse and open the book
+[11:35:58] NOT FOUND: 'Add books'
+[11:36:00] tap 'Browse'
+[11:36:07] screenshot qa-out/06-browse.png
+[11:36:14] screenshot qa-out/07-browse-selected.png
+[11:36:16] tap 'Add files'
+[11:36:22] screenshot qa-out/08-add-dialog.png
+[11:36:24] tap 'OK'
+[11:36:47] NOT FOUND: 'Your library'
+[11:36:49] tap 'Library'
+[11:36:55] screenshot qa-out/09-library.png
+[11:37:04] screenshot qa-out/10-book-info-or-reader.png
+[11:37:10] NOT FOUND: 'Start'
+[11:37:12] tap 'Read'
+[11:37:22] screenshot qa-out/11-reader.png
+[11:37:22] == Select a word and look it up
+[11:37:28] NOT FOUND: 'Got it'
+[11:37:34] volume-down turned the page: True
+[11:37:36] screenshot qa-out/12-after-volume-down.png
+[11:37:43] screenshot qa-out/13-reader-page.png
+[11:37:44] long-press at 638,685 in paragraph [47,595][1033,1068]
+[11:37:50] screenshot qa-out/14-selection.png
+[11:37:52] tap 'Look up' by position
+[11:37:59] screenshot qa-out/15-lookup-sheet.png
+[11:38:01] tap 'Download dictionary'
+[11:38:03] downloading dictionary
+[11:38:13] screenshot qa-out/16-dictionary-downloading.png
+[11:38:39] dictionary download finished or timed out
+[11:38:43] screenshot qa-out/17-lookup-results.png
+[11:38:43] == Add to Anki
+[11:38:45] tap 'Add to Anki'
+[11:38:51] screenshot qa-out/18-anki-permission-or-result.png
+[11:38:53] tap 'Allow'
+[11:38:57] screenshot qa-out/19-anki-added-notice.png
+[11:38:57] tap 'Edit' by position
+[11:39:03] screenshot qa-out/20-anki-note-opened.png
+[11:39:03] == Selection on a wide justified line
+[11:39:10] long-press middle word at 540,1882 in [47,1856][1033,2064]
+[11:39:14] screenshot qa-out/21-wide-line-middle.png
+[11:39:16] long-press right word at 963,1882 in [47,1856][1033,2064]
+[11:39:19] screenshot qa-out/22-wide-line-right.png
