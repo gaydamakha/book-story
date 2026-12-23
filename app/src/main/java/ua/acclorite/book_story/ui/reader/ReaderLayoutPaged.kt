@@ -77,7 +77,6 @@ import ua.acclorite.book_story.presentation.reader.ReaderEvent
 import ua.acclorite.book_story.presentation.reader.ScrollTarget
 import ua.acclorite.book_story.presentation.reader.model.ReaderPagedDirection
 import ua.acclorite.book_story.ui.common.components.common.SelectionContainer
-import ua.acclorite.book_story.ui.common.components.common.StyledText
 import ua.acclorite.book_story.ui.common.helpers.LocalActivity
 import ua.acclorite.book_story.ui.common.helpers.LocalSettings
 import ua.acclorite.book_story.ui.common.helpers.noRippleClickable
@@ -555,7 +554,7 @@ private fun ReaderPagedPage(
                         )
                     )
                 }
-                item.text != null -> StyledText(
+                item.text != null -> ReaderJustifiedText(
                     text = item.text,
                     style = requireNotNull(item.style).copy(color = fontColor),
                     modifier = Modifier

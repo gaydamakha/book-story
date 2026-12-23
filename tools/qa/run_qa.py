@@ -352,7 +352,8 @@ def select_on_wide_line():
         return
     x1, y1, x2, y2 = bounds(para)
     y = y1 + 26  # middle of the first line
-    for name, x in (("middle", (x1 + x2) // 2), ("right", x2 - 70)):
+    # One word per run: a second long-press would extend the first selection.
+    for name, x in (("right", x2 - 70),):
         log(f"long-press {name} word at {x},{y} in {para.get('bounds')}")
         adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "1200")
         time.sleep(2)

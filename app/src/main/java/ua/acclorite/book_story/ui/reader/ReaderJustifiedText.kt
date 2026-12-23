@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -42,10 +43,11 @@ import ua.acclorite.book_story.ui.common.components.common.StyledText
 fun ReaderJustifiedText(
     text: AnnotatedString,
     style: TextStyle,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    overflow: TextOverflow = TextOverflow.Ellipsis
 ) {
     if (style.textAlign != TextAlign.Justify || Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-        StyledText(text = text, modifier = modifier, style = style)
+        StyledText(text = text, modifier = modifier, style = style, overflow = overflow)
         return
     }
     val measurer = rememberTextMeasurer(cacheSize = 0)
@@ -58,9 +60,9 @@ fun ReaderJustifiedText(
             else justifyBySpacing(measurer, text, style, width, density, layoutDirection)
         }
         if (justified != null) {
-            StyledText(text = justified.first, modifier = Modifier.fillMaxWidth(), style = justified.second)
+            StyledText(text = justified.first, modifier = Modifier.fillMaxWidth(), style = justified.second, overflow = overflow)
         } else {
-            StyledText(text = text, modifier = Modifier.fillMaxWidth(), style = style)
+            StyledText(text = text, modifier = Modifier.fillMaxWidth(), style = style, overflow = overflow)
         }
     }
 }
@@ -78,7 +80,7 @@ private fun justifyBySpacing(
     val constraints = Constraints(maxWidth = width)
     val flush = style.copy(textAlign = TextAlign.Start, textDirection = TextDirection.Content)
     val first = measurer.measure(text, flush, constraints = constraints, density = density, layoutDirection = layoutDirection)
-    if (first.lineCount < 2) return null
+    if (first.lineCount < 2 && text[text.length - 1] != ' ') return null
     for (line in 0 until first.lineCount) {
         if (first.getParagraphDirection(first.getLineStart(line)) == ResolvedTextDirection.Rtl) return null
     }
@@ -97,7 +99,9 @@ private fun justifyBySpacing(
         val start = first.getLineStart(line)
         val hardEnd = first.getLineEnd(line)
         // The last line of a paragraph (and a line ended by a line break) stays flush-start.
-        if (hardEnd >= text.length || text[hardEnd - 1] == '\n') continue
+        // A page's part of a paragraph ends with the space where it was cut: justify that line.
+        if (text[hardEnd - 1] == '\n') continue
+        if (hardEnd >= text.length && text[text.length - 1] != ' ') continue
         val visibleEnd = first.getLineEnd(line, visibleEnd = true)
         val spaces = (start until visibleEnd).filter { text[it] == ' ' }
         if (spaces.isEmpty()) continue
