@@ -1,0 +1,55 @@
+[11:16:15] == AnkiDroid first launch
+[11:16:25] screenshot qa-out/01-ankidroid-first-launch.png
+[11:16:28] ankidroid: tap 'Get started'
+[11:16:36] screenshot qa-out/02-ankidroid-ready.png
+[11:16:36] == Reader Dict onboarding
+[11:16:45] screenshot qa-out/03-app-launch.png
+[11:16:47] onboarding: tap 'Next'
+[11:16:53] onboarding: tap 'Next'
+[11:16:58] onboarding: tap 'Add folder'
+[11:17:05] screenshot qa-out/04-picker-1.png
+[11:17:07] picker: open Documents
+[11:17:12] picker: use this folder
+[11:17:18] picker: allow
+[11:17:22] onboarding: tap 'Next'
+[11:17:27] onboarding: tap 'Done'
+[11:17:34] screenshot qa-out/05-after-onboarding.png
+[11:17:34] == Browse and open the book
+[11:17:49] NOT FOUND: 'Add books'
+[11:17:51] tap 'Browse'
+[11:17:58] screenshot qa-out/06-browse.png
+[11:18:05] screenshot qa-out/07-browse-selected.png
+[11:18:07] tap 'Add files'
+[11:18:13] screenshot qa-out/08-add-dialog.png
+[11:18:15] tap 'OK'
+[11:18:38] NOT FOUND: 'Your library'
+[11:18:40] tap 'Library'
+[11:18:46] screenshot qa-out/09-library.png
+[11:18:55] screenshot qa-out/10-book-info-or-reader.png
+[11:19:01] NOT FOUND: 'Start'
+[11:19:03] tap 'Read'
+[11:19:13] screenshot qa-out/11-reader.png
+[11:19:13] == Select a word and look it up
+[11:19:19] NOT FOUND: 'Got it'
+[11:19:25] volume-down turned the page: True
+[11:19:27] screenshot qa-out/12-after-volume-down.png
+[11:19:33] screenshot qa-out/13-reader-page.png
+[11:19:35] long-press at 638,685 in paragraph [47,595][1033,1068]
+[11:19:41] screenshot qa-out/14-selection.png
+[11:19:43] tap 'Look up' by position
+[11:19:51] screenshot qa-out/15-lookup-sheet.png
+[11:19:53] tap 'Download dictionary'
+[11:19:54] downloading dictionary
+[11:20:04] screenshot qa-out/16-dictionary-downloading.png
+[11:20:30] dictionary download finished or timed out
+[11:20:35] screenshot qa-out/17-lookup-results.png
+[11:20:35] == Add to Anki
+[11:20:37] tap 'Add to Anki'
+[11:20:42] screenshot qa-out/18-anki-permission-or-result.png
+[11:20:44] tap 'Allow'
+[11:20:48] screenshot qa-out/19-anki-added-notice.png
+[11:20:48] tap 'Edit' by position
+[11:20:54] screenshot qa-out/20-anki-note-opened.png
+[11:20:54] == Selection on a wide justified line
+[11:21:00] NOT FOUND: the 'Credits' paragraph
+[11:21:03] screenshot qa-out/21-wide-line-missing.png
