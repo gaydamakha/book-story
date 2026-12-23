@@ -22,10 +22,12 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import ua.acclorite.book_story.ui.common.components.common.StyledText
 
 /**
@@ -78,13 +80,28 @@ private fun justifyBySpacing(
 ): Pair<AnnotatedString, TextStyle>? {
     if (text.isEmpty()) return null
     val constraints = Constraints(maxWidth = width)
-    val flush = style.copy(textAlign = TextAlign.Start, textDirection = TextDirection.Content)
-    val first = measurer.measure(text, flush, constraints = constraints, density = density, layoutDirection = layoutDirection)
-    if (first.lineCount < 2 && text[text.length - 1] != ' ') return null
+    // Line breaks come from the platform's justified layout, which is also what the page
+    // splitter measured; only its horizontal positions are unreliable.
+    val justifiedPlatform = style.copy(textDirection = TextDirection.Content)
+    val first = measurer.measure(
+        text, justifiedPlatform, constraints = constraints, density = density, layoutDirection = layoutDirection
+    )
+    val cutAtPageEnd = text[text.length - 1] == ' '
+    if (first.lineCount < 2 && !cutAtPageEnd) return null
     for (line in 0 until first.lineCount) {
         if (first.getParagraphDirection(first.getLineStart(line)) == ResolvedTextDirection.Rtl) return null
     }
 
+    val flush = style.copy(textAlign = TextAlign.Start, textDirection = TextDirection.Content)
+    val single = flush.copy(textIndent = TextIndent.None)
+    val (firstIndent, restIndent) = with(density) {
+        fun TextUnit.px() = when {
+            isSp -> toPx()
+            isEm && style.fontSize.isSp -> value * style.fontSize.toPx()
+            else -> 0f
+        }
+        (style.textIndent?.firstLine?.px() ?: 0f) to (style.textIndent?.restLine?.px() ?: 0f)
+    }
     val baseSpacing = with(density) {
         val ls = style.letterSpacing
         when {
@@ -101,12 +118,16 @@ private fun justifyBySpacing(
         // The last line of a paragraph (and a line ended by a line break) stays flush-start.
         // A page's part of a paragraph ends with the space where it was cut: justify that line.
         if (text[hardEnd - 1] == '\n') continue
-        if (hardEnd >= text.length && text[text.length - 1] != ' ') continue
+        if (hardEnd >= text.length && !cutAtPageEnd) continue
         val visibleEnd = first.getLineEnd(line, visibleEnd = true)
         val spaces = (start until visibleEnd).filter { text[it] == ' ' }
         if (spaces.isEmpty()) continue
+        val natural = measurer.measure(
+            text.subSequence(start, visibleEnd), single, density = density, layoutDirection = layoutDirection
+        ).getLineRight(0)
+        val target = width - if (line == 0) firstIndent else restIndent
         // Half a pixel short of the edge so rounding can't push a word to the next line.
-        val extra = (width - first.getLineRight(line) - 0.5f) / spaces.size
+        val extra = (target - natural - 0.5f) / spaces.size
         if (extra <= 0.05f) continue
         val spacing = with(density) { (baseSpacing + extra).toSp() }
         spaces.forEach { builder.addStyle(SpanStyle(letterSpacing = spacing), it, it + 1) }
@@ -115,7 +136,7 @@ private fun justifyBySpacing(
     if (!changed) return null
 
     val justifiedText = builder.toAnnotatedString()
-    // Lines are now full, so greedy breaking reproduces the first pass's breaks; check it does.
+    // Lines are now full, so greedy breaking reproduces the platform's breaks; check it does.
     val justifiedStyle = flush.copy(lineBreak = LineBreak.Simple)
     val second = measurer.measure(
         justifiedText, justifiedStyle, constraints = constraints, density = density, layoutDirection = layoutDirection
