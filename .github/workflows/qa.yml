@@ -5,6 +5,10 @@ name: Emulator QA
 
 on:
   workflow_dispatch:
+    inputs:
+      api_level:
+        description: Emulator API level (e.g. 34, 36, 37.0)
+        default: "34"
 
 permissions:
   contents: write
@@ -51,7 +55,7 @@ jobs:
       - name: Run QA flow on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ inputs.api_level }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
