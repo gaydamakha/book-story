@@ -394,7 +394,8 @@ fun ReaderLayoutPaged(
                                 ReaderEvent.OnUpdateProgress(
                                     currentNodeId = position.nodeId,
                                     currentNodeIntraOffset = position.offset,
-                                    currentNodeOffset = page.items.first().node.node.position.offset
+                                    currentNodeOffset = (page.items.firstOrNull { it.node.node.id == position.nodeId }
+                                        ?: page.items.first()).node.node.position.offset
                                 )
                             )
                             if (!paginating) {
